@@ -13,22 +13,19 @@ final class Prefs {
 
     static final String K_COLS = "cols";
     static final String K_QUICK = "quick_tiles";
-    static final String K_RES = "res_overrides";
-    static final String K_METHODS = "method_overrides";
+    static final String K_RES = "res_overrides_v2";
+    static final String K_METHODS = "method_overrides_v2";
     static final String K_DEBUG = "debug";
 
     static final int DEF_COLS = 6;
     static final int DEF_QUICK = 8;
 
-    /* AOSP 기본 이름. 삼성 전용 이름은 디버그 로그로 찾아서 추가. */
+    /* One UI 9 SystemUI 기준 (QQS 타일 수 / 편집 화면 지정 개수) */
     static final String DEF_RES =
-            "quick_settings_num_columns={cols}\n" +
-            "quick_qs_panel_max_tiles={quick}\n" +
-            "# 디버그 로그(logcat -s QSGrid)로 찾은 삼성 리소스 이름을 여기 추가\n" +
-            "# 예) sec_quick_settings_num_columns={cols}\n";
+            "sec_quick_qs_panel_max_columns={quick}\n" +
+            "quick_qs_tile_min_num={quick}\n";
 
     static final String DEF_METHODS =
-            "# jadx로 찾은 int 반환 메서드를 덮어쓰기\n" +
             "# 형식: 패키지.클래스#메서드={cols} 또는 {quick} 또는 숫자\n";
 
     private Prefs() {}

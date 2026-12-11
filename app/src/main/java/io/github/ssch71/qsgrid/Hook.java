@@ -13,18 +13,23 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-import de.robv.android.xposed.IXposedHookInitPackageResources;
 import de.robv.android.xposed.IXposedHookLoadPackage;
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XSharedPreferences;
 import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
-import de.robv.android.xposed.callbacks.XC_InitPackageResources;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
-public class Hook implements IXposedHookLoadPackage, IXposedHookInitPackageResources {
+public class Hook implements IXposedHookLoadPackage {
     private static final String TAG = "QSGrid";
     private static final String SYSUI = "com.android.systemui";
+
+    /* One UI 9: 팝오버(태블릿)/세로 패널 그리드 크기가 IntSize(4, -3)으로 하드코딩됨 */
+    private static final String PANEL_KT =
+            "com.android.systemui.samsung.quicksetting.ui.panel.QuickSettingTilePanelKt";
+    private static final String GRID_METHOD_PREFIX = "QuickSettingTilePanelScrollableGrid";
+    private static final int STOCK_COLUMNS = 4;
+
     private static final String[] DEBUG_KEYWORDS = {
             "column", "tile", "row", "qs", "quick", "panel", "grid", "span"
     };
@@ -34,9 +39,9 @@ public class Hook implements IXposedHookLoadPackage, IXposedHookInitPackageResou
     private static boolean debug;
     private static Map<String, Integer> resOverrides = Collections.emptyMap();
     private static Map<String, Integer> methodOverrides = Collections.emptyMap();
-    private static boolean loaded;
 
-    private static final Map<Integer, String> nameCache = new HashMap<>();
+    /* id -> override (null = 대상 아님) */
+    private static final Map<Integer, Integer> idCache = new HashMap<>();
     private static final Set<String> logged = new HashSet<>();
 
     private static void log(String s) {
@@ -44,9 +49,7 @@ public class Hook implements IXposedHookLoadPackage, IXposedHookInitPackageResou
         android.util.Log.i(TAG, s);
     }
 
-    private static synchronized void loadPrefs() {
-        if (loaded) return;
-        loaded = true;
+    private static void loadPrefs() {
         XSharedPreferences p = new XSharedPreferences(Prefs.PKG, Prefs.FILE);
         p.reload();
         if (!p.getFile().canRead()) log("prefs not readable, using defaults");
@@ -62,64 +65,78 @@ public class Hook implements IXposedHookLoadPackage, IXposedHookInitPackageResou
         return Math.max(lo, Math.min(hi, v));
     }
 
-    /* XML(@integer/...) 참조까지 잡기 위한 리소스 치환 */
-    @Override
-    public void handleInitPackageResources(XC_InitPackageResources.InitPackageResourcesParam resparam) {
-        if (!SYSUI.equals(resparam.packageName)) return;
-        loadPrefs();
-        for (Map.Entry<String, Integer> e : resOverrides.entrySet()) {
-            try {
-                resparam.res.setReplacement(SYSUI, "integer", e.getKey(), e.getValue());
-                log("res replaced: integer/" + e.getKey() + " -> " + e.getValue());
-            } catch (Throwable t) {
-                log("res not found: integer/" + e.getKey());
-            }
-        }
-    }
-
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
-        if (!SYSUI.equals(lpparam.packageName)) return;
+        if (!SYSUI.equals(lpparam.packageName) || !lpparam.isFirstApplication) return;
         loadPrefs();
         hookGetInteger();
+        hookGridColumns(lpparam.classLoader);
         hookMethods(lpparam.classLoader);
     }
 
-    /* 코드에서 getInteger()로 읽는 값 치환 + 디버그 시 후보 이름 로깅 */
+    /* ---------- 퀵패널 열 수 ---------- */
+    private void hookGridColumns(ClassLoader cl) {
+        try {
+            Class<?> kt = XposedHelpers.findClass(PANEL_KT, cl);
+            int count = 0;
+            for (Method m : kt.getDeclaredMethods()) {
+                if (!m.getName().startsWith(GRID_METHOD_PREFIX)) continue;
+                Class<?>[] pt = m.getParameterTypes();
+                if (pt.length < 2 || pt[1] != long.class) continue;
+                XposedBridge.hookMethod(m, new XC_MethodHook() {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam param) {
+                        long packed = (long) param.args[1];
+                        int c = (int) (packed >> 32);
+                        if (c != STOCK_COLUMNS || c == cols) return;
+                        long rows = packed & 0xFFFFFFFFL;
+                        param.args[1] = (((long) cols) << 32) | rows;
+                        if (debug && logged.add("grid")) {
+                            log("grid columns " + c + " -> " + cols);
+                        }
+                    }
+                });
+                count++;
+            }
+            log("grid hook: " + count + " method(s)");
+        } catch (Throwable t) {
+            log("grid hook failed: " + t);
+        }
+    }
+
+    /* ---------- integer 리소스 (QQS 타일 수 등) ---------- */
     private void hookGetInteger() {
         XposedHelpers.findAndHookMethod(Resources.class, "getInteger", int.class, new XC_MethodHook() {
             @Override
             protected void afterHookedMethod(MethodHookParam param) {
                 int id = (int) param.args[0];
-                if ((id >>> 24) != 0x7f) return;
-                String name = entryName((Resources) param.thisObject, id);
-                if (name == null) return;
-                Integer ov = resOverrides.get(name);
-                if (ov != null) {
-                    if (debug && logged.add("ov:" + name)) {
-                        log("getInteger " + name + " " + param.getResult() + " -> " + ov);
-                    }
-                    param.setResult(ov);
-                } else if (debug && interesting(name) && logged.add(name)) {
-                    log("candidate integer/" + name + " = " + param.getResult());
-                }
+                Integer ov = lookup((Resources) param.thisObject, id, param.getResult());
+                if (ov != null) param.setResult(ov);
             }
         });
     }
 
-    private static String entryName(Resources res, int id) {
-        synchronized (nameCache) {
-            if (nameCache.containsKey(id)) return nameCache.get(id);
+    private static Integer lookup(Resources res, int id, Object current) {
+        synchronized (idCache) {
+            if (idCache.containsKey(id)) return idCache.get(id);
         }
-        String name = null;
+        Integer ov = null;
         try {
-            name = res.getResourceEntryName(id);
+            if (SYSUI.equals(res.getResourcePackageName(id))) {
+                String name = res.getResourceEntryName(id);
+                ov = resOverrides.get(name);
+                if (ov != null) {
+                    log("integer/" + name + " " + current + " -> " + ov);
+                } else if (debug && interesting(name)) {
+                    log("candidate integer/" + name + " = " + current);
+                }
+            }
         } catch (Throwable ignored) {
         }
-        synchronized (nameCache) {
-            nameCache.put(id, name);
+        synchronized (idCache) {
+            idCache.put(id, ov);
         }
-        return name;
+        return ov;
     }
 
     private static boolean interesting(String name) {
@@ -128,10 +145,10 @@ public class Hook implements IXposedHookLoadPackage, IXposedHookInitPackageResou
         return false;
     }
 
-    /* "클래스#메서드=값" 형태의 int 반환 메서드 덮어쓰기 */
+    /* ---------- 사용자 지정 int 메서드 ---------- */
     private void hookMethods(ClassLoader cl) {
         for (Map.Entry<String, Integer> e : methodOverrides.entrySet()) {
-            String spec = e.getKey();
+            final String spec = e.getKey();
             int hash = spec.indexOf('#');
             if (hash <= 0) continue;
             String clsName = spec.substring(0, hash);
@@ -147,9 +164,6 @@ public class Hook implements IXposedHookLoadPackage, IXposedHookInitPackageResou
                     XposedBridge.hookMethod(m, new XC_MethodHook() {
                         @Override
                         protected void afterHookedMethod(MethodHookParam param) {
-                            if (debug && logged.add("m:" + spec)) {
-                                log(spec + " " + param.getResult() + " -> " + value);
-                            }
                             param.setResult(value);
                         }
                     });
