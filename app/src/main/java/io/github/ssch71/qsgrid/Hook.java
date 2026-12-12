@@ -32,6 +32,7 @@ public class Hook implements IXposedHookLoadPackage {
             "com.android.systemui.samsung.quicksetting.ui.panel.QuickSettingTilePanelKt";
     private static final String GRID_METHOD_PREFIX = "QuickSettingTilePanelScrollableGrid";
     private static final int STOCK_COLUMNS = 4;
+    private static final int STOCK_QUICK = 6;
 
     /* 저장된 타일 배치는 세로(PORTRAIT) 기준 4열로 정규화됨 -> 결과를 N열로 다시 패킹 */
     private static final String NORMALIZER =
@@ -111,6 +112,7 @@ public class Hook implements IXposedHookLoadPackage {
             }
             hookWideLabel(lpparam.classLoader);
         }
+        if (quick != STOCK_QUICK) hookTopCustomizer(lpparam.classLoader);
         hookMethods(lpparam.classLoader);
     }
 
@@ -369,6 +371,27 @@ public class Hook implements IXposedHookLoadPackage {
             }
         }
         log("empty media layout hooks: " + count);
+    }
+
+    /* ---------- 함께 보기 버튼 편집 화면: 윗줄 칸 수가 6으로 하드코딩 -> quick ---------- */
+    private void hookTopCustomizer(ClassLoader cl) {
+        try {
+            Class<?> base = XposedHelpers.findClass(
+                    "com.android.systemui.qs.customize.view.QSTileCustomizerBase", cl);
+            XposedHelpers.findAndHookMethod(base, "setTileLayoutRowColumn",
+                    int.class, int.class, int.class, int.class, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (!param.thisObject.getClass().getName().endsWith("TopTileCustomizer")) return;
+                    int rows = (int) param.args[0], c = (int) param.args[1];
+                    if (rows * c != STOCK_QUICK) return;          // 1x6 (세로/팝오버), 2x3 (가로)
+                    param.args[1] = (quick + rows - 1) / rows;
+                }
+            });
+            log("top customizer hook ok");
+        } catch (Throwable t) {
+            log("top customizer hook failed: " + t);
+        }
     }
 
     /* ---------- 아이콘+라벨 타일: 1줄 & 폭>=3 이면 라벨이 우하단으로 감 -> 2칸처럼 아이콘 옆에 ---------- */
