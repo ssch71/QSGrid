@@ -158,7 +158,6 @@ public class Hook implements IXposedHookLoadPackage {
             final Class<?> normalizer = XposedHelpers.findClass(NORMALIZER, cl);
             final Class<?> resultCls = XposedHelpers.findClass(NORMALIZE_RESULT, cl);
             final Class<?> tileCls = XposedHelpers.findClass(GRID_TILE_DATA, cl);
-            final Class<?> packing = XposedHelpers.findClass(TILE_PACKING, cl);
             final Constructor<?> tileCtor = tileCls.getDeclaredConstructor(
                     String.class, String.class, int.class, int.class, int.class, int.class);
             final Constructor<?> resultCtor = resultCls.getDeclaredConstructor(
@@ -173,11 +172,15 @@ public class Hook implements IXposedHookLoadPackage {
                     @Override
                     protected void beforeHookedMethod(MethodHookParam param) {
                         try {
-                            Map<String, Integer> widths = new HashMap<>();
+                            Map<String, int[]> orig = new HashMap<>();
                             for (Object t : (List<?>) param.args[0]) {
-                                widths.put(tileKey(t), XposedHelpers.getIntField(t, "spanWidth"));
+                                orig.put(tileKey(t), new int[]{
+                                        XposedHelpers.getIntField(t, "spanX"),
+                                        XposedHelpers.getIntField(t, "spanY"),
+                                        XposedHelpers.getIntField(t, "spanWidth"),
+                                        XposedHelpers.getIntField(t, "spanHeight")});
                             }
-                            param.setObjectExtra("widths", widths);
+                            param.setObjectExtra("orig", orig);
                         } catch (Throwable ignored) {
                         }
                     }
@@ -191,8 +194,8 @@ public class Hook implements IXposedHookLoadPackage {
                             Object res = param.getResult();
                             if (res == null) return;
                             List<?> tiles = (List<?>) XposedHelpers.getObjectField(res, "gridTileDataList");
-                            List<Object> packed = repackTiles(tiles,
-                                    (Map<String, Integer>) param.getObjectExtra("widths"), tileCtor, packing);
+                            List<Object> packed = restoreTiles(tiles,
+                                    (Map<String, int[]>) param.getObjectExtra("orig"), tileCtor);
                             if (packed == null) return;
                             param.setResult(resultCtor.newInstance(packed,
                                     XposedHelpers.getBooleanField(res, "overlapRepairApplied"),
@@ -395,42 +398,64 @@ public class Hook implements IXposedHookLoadPackage {
         return XposedHelpers.getObjectField(t, "type") + "|" + XposedHelpers.getObjectField(t, "spec");
     }
 
-    private static List<Object> repackTiles(List<?> tiles, Map<String, Integer> origWidths,
-            Constructor<?> tileCtor, Class<?> packing) throws Exception {
+    /**
+     * 정규화(4열 기준) 전에 저장돼 있던 위치/크기를 N열 안에서 그대로 복원.
+     * 원래 위치가 없거나(새 타일) N열을 벗어나거나 겹치면 그 타일만 빈 칸에 채운다.
+     */
+    private static List<Object> restoreTiles(List<?> tiles, Map<String, int[]> orig,
+            Constructor<?> tileCtor) throws Exception {
         if (tiles == null || tiles.isEmpty()) return null;
-        List<Object> sorted = new ArrayList<>(tiles);
-        sorted.sort((a, b) -> {
+        Set<Long> used = new HashSet<>();
+        Map<Object, int[]> rects = new HashMap<>();
+        List<Object> deferred = new ArrayList<>();
+        for (Object t : tiles) {
+            int[] o = orig != null ? orig.get(tileKey(t)) : null;
+            if (o != null && o[0] >= 0 && o[1] >= 0 && o[2] >= 1 && o[3] >= 1
+                    && o[0] + o[2] <= cols && free(used, o[0], o[1], o[2], o[3])) {
+                mark(used, o[0], o[1], o[2], o[3]);
+                rects.put(t, o);
+            } else {
+                deferred.add(t);
+            }
+        }
+        deferred.sort((a, b) -> {
             int ay = XposedHelpers.getIntField(a, "spanY"), by = XposedHelpers.getIntField(b, "spanY");
-            if (ay < 0) ay = Integer.MAX_VALUE;
-            if (by < 0) by = Integer.MAX_VALUE;
-            if (ay != by) return Integer.compare(ay, by);
+            if (ay != by) return Integer.compare(ay < 0 ? Integer.MAX_VALUE : ay, by < 0 ? Integer.MAX_VALUE : by);
             return Integer.compare(XposedHelpers.getIntField(a, "spanX"), XposedHelpers.getIntField(b, "spanX"));
         });
-        List<Object> placed = new ArrayList<>();
-        List<Object> out = new ArrayList<>();
-        for (Object t : sorted) {
-            int w = XposedHelpers.getIntField(t, "spanWidth");
-            Integer orig = origWidths != null ? origWidths.get(tileKey(t)) : null;
-            if (orig != null && orig > w && w == STOCK_COLUMNS) w = orig; // 4열 클램프 복원
-            w = Math.min(w, cols);
-            Object src = t;
-            if (w != XposedHelpers.getIntField(t, "spanWidth")) {
-                src = tileCtor.newInstance(XposedHelpers.getObjectField(t, "type"),
-                        XposedHelpers.getObjectField(t, "spec"),
-                        XposedHelpers.getIntField(t, "spanX"), XposedHelpers.getIntField(t, "spanY"),
-                        w, XposedHelpers.getIntField(t, "spanHeight"));
+        for (Object t : deferred) {
+            int w = Math.max(1, Math.min(XposedHelpers.getIntField(t, "spanWidth"), cols));
+            int h = Math.max(1, XposedHelpers.getIntField(t, "spanHeight"));
+            int[] pos = null;
+            for (int y = 0; pos == null && y < 256; y++) {
+                for (int x = 0; x + w <= cols; x++) {
+                    if (free(used, x, y, w, h)) { pos = new int[]{x, y, w, h}; break; }
+                }
             }
-            Object grid = XposedHelpers.callStaticMethod(packing, "placeTile", src, placed, cols);
-            placed.add(grid);
-            out.add(tileCtor.newInstance(
-                    XposedHelpers.getObjectField(t, "type"),
-                    XposedHelpers.getObjectField(t, "spec"),
-                    XposedHelpers.getIntField(grid, "x"),
-                    XposedHelpers.getIntField(grid, "y"),
-                    w,
-                    XposedHelpers.getIntField(grid, "height")));
+            if (pos == null) return null;
+            mark(used, pos[0], pos[1], w, h);
+            rects.put(t, pos);
+        }
+        List<Object> out = new ArrayList<>();
+        for (Object t : tiles) {
+            int[] r = rects.get(t);
+            out.add(tileCtor.newInstance(XposedHelpers.getObjectField(t, "type"),
+                    XposedHelpers.getObjectField(t, "spec"), r[0], r[1], r[2], r[3]));
         }
         return out;
+    }
+
+    private static boolean free(Set<Long> used, int x, int y, int w, int h) {
+        for (int i = x; i < x + w; i++)
+            for (int j = y; j < y + h; j++)
+                if (used.contains(((long) i << 32) | j)) return false;
+        return true;
+    }
+
+    private static void mark(Set<Long> used, int x, int y, int w, int h) {
+        for (int i = x; i < x + w; i++)
+            for (int j = y; j < y + h; j++)
+                used.add(((long) i << 32) | j);
     }
 
     /* ---------- integer 리소스 (QQS 타일 수 등) ---------- */
