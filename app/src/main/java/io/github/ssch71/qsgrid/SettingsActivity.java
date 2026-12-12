@@ -73,6 +73,12 @@ public class SettingsActivity extends Activity {
         repack.setChecked(prefs.getBoolean(Prefs.K_REPACK, true));
         root.addView(repack);
 
+        root.addView(text("실험적 기능", true));
+        CheckBox anim = new CheckBox(this);
+        anim.setText("팝오버 열기/닫기 애니메이션 강화");
+        anim.setChecked(prefs.getBoolean(Prefs.K_ANIM, false));
+        root.addView(anim);
+
         CheckBox debug = new CheckBox(this);
         debug.setText("디버그 로그 (adb logcat -s QSGrid 로 후보 리소스 이름 출력)");
         debug.setChecked(prefs.getBoolean(Prefs.K_DEBUG, false));
@@ -89,6 +95,7 @@ public class SettingsActivity extends Activity {
                     .putBoolean(Prefs.K_DEBUG, debug.isChecked())
                     .putBoolean(Prefs.K_WIDE, wide.isChecked())
                     .putBoolean(Prefs.K_REPACK, repack.isChecked())
+                    .putBoolean(Prefs.K_ANIM, anim.isChecked())
                     .apply();
             Toast.makeText(this, "저장됨 — SystemUI 재시작 필요", Toast.LENGTH_SHORT).show();
         });
