@@ -103,7 +103,12 @@ public class Hook implements IXposedHookLoadPackage {
             if (wide) hookPanelWidth();
             hookGridColumns(lpparam.classLoader);
             if (repack && cols != STOCK_COLUMNS) hookRepack(lpparam.classLoader);
-            if (cols > STOCK_COLUMNS) hookResizeLimits(lpparam.classLoader);
+            if (cols > STOCK_COLUMNS) {
+                hookResizeLimits(lpparam.classLoader);
+                hookMediaResizeHandle(lpparam.classLoader);
+                hookMediaCollapse(lpparam.classLoader);
+            }
+            hookWideLabel(lpparam.classLoader);
         }
         hookMethods(lpparam.classLoader);
     }
@@ -253,6 +258,93 @@ public class Hook implements IXposedHookLoadPackage {
             }
         }
         log("resize hooks: " + count);
+    }
+
+    /* ---------- 미디어 End 핸들: 폭/높이를 [2,4]로 인라인 클램프 -> BottomEnd 경로(validate 결과 사용)로 우회 ---------- */
+    private void hookMediaResizeHandle(ClassLoader cl) {
+        try {
+            Class<?> lambda = XposedHelpers.findClass(
+                    "com.android.systemui.samsung.quicksetting.ui.base.spannablegrid.ResizeHandleBoxKt$$ExternalSyntheticLambda0", cl);
+            Class<?> handleType = XposedHelpers.findClass(
+                    "com.android.systemui.samsung.quicksetting.ui.base.editable.ResizingState$HandleType", cl);
+            final Object bottomEnd = XposedHelpers.getStaticObjectField(handleType, "BottomEnd");
+            XposedBridge.hookMethod(lambda.getDeclaredMethod("invoke"), new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    try {
+                        if (XposedHelpers.getIntField(param.thisObject, "$r8$classId") != 1) return;
+                        Object info = XposedHelpers.getObjectField(param.thisObject, "f$0");
+                        Object state = XposedHelpers.callMethod(info, "getState");
+                        Object ht = XposedHelpers.getObjectField(state, "handleType");
+                        if (ht == null || !"End".equals(ht.toString())) return;
+                        XposedHelpers.setObjectField(state, "handleType", bottomEnd);
+                        param.setObjectExtra("state", state);
+                        param.setObjectExtra("ht", ht);
+                    } catch (Throwable ignored) {
+                    }
+                }
+
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    Object state = param.getObjectExtra("state");
+                    if (state != null) {
+                        XposedHelpers.setObjectField(state, "handleType", param.getObjectExtra("ht"));
+                    }
+                }
+            });
+            log("media resize handle hook ok");
+        } catch (Throwable t) {
+            log("media resize handle hook failed: " + t);
+        }
+    }
+
+    /* ---------- 미디어: 재생 없음 + 폭>=4 이면 1줄로 접힘 -> 폭==열 수일 때만 접히게 ---------- */
+    private void hookMediaCollapse(ClassLoader cl) {
+        try {
+            Class<?> effect = XposedHelpers.findClass(
+                    "com.android.systemui.samsung.quicksetting.ui.tiles.MediaPlayerKt$MediaPlayer$3$1", cl);
+            XposedBridge.hookAllMethods(effect, "invokeSuspend", new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    try {
+                        Object scope = XposedHelpers.getObjectField(param.thisObject, "$this_MediaPlayer");
+                        if (XposedHelpers.getBooleanField(scope, "isShadow")) return;
+                        int w = (int) (XposedHelpers.getLongField(scope, "spanSize") >> 32);
+                        if (w < STOCK_COLUMNS || w >= cols) return;
+                        Object expand = XposedHelpers.getObjectField(scope, "expand");
+                        XposedHelpers.callMethod(expand, "invoke", Boolean.TRUE);
+                    } catch (Throwable t) {
+                        if (debug) log("media collapse: " + t);
+                    }
+                }
+            });
+            log("media collapse hook ok");
+        } catch (Throwable t) {
+            log("media collapse hook failed: " + t);
+        }
+    }
+
+    /* ---------- 아이콘+라벨 타일: 1줄 & 폭>=3 이면 라벨이 우하단으로 감 -> 2칸처럼 아이콘 옆에 ---------- */
+    private void hookWideLabel(ClassLoader cl) {
+        try {
+            Class<?> place = XposedHelpers.findClass(
+                    "com.android.systemui.samsung.quicksetting.ui.tiles.IconTextTileKt$IconTextTile$5$1$$ExternalSyntheticLambda0", cl);
+            XposedBridge.hookAllMethods(place, "invoke", new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    try {
+                        Object o = param.thisObject;
+                        if (XposedHelpers.getIntField(o, "f$7") == 1 && XposedHelpers.getIntField(o, "f$5") > 2) {
+                            XposedHelpers.setIntField(o, "f$5", 2);
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+            log("wide label hook ok");
+        } catch (Throwable t) {
+            log("wide label hook failed: " + t);
+        }
     }
 
     private static String tileKey(Object t) {
