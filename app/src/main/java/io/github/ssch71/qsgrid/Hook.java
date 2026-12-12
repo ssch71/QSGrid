@@ -107,6 +107,7 @@ public class Hook implements IXposedHookLoadPackage {
                 hookResizeLimits(lpparam.classLoader);
                 hookMediaResizeHandle(lpparam.classLoader);
                 hookMediaCollapse(lpparam.classLoader);
+                hookEmptyMediaLayout(lpparam.classLoader);
             }
             hookWideLabel(lpparam.classLoader);
         }
@@ -322,6 +323,49 @@ public class Hook implements IXposedHookLoadPackage {
         } catch (Throwable t) {
             log("media collapse hook failed: " + t);
         }
+    }
+
+    /* ---------- 미디어 대기 화면: 폭>=4면 1줄(헤더만) 레이아웃 -> 펼쳐진 4~5칸은 3칸 레이아웃(헤더+버튼)으로 ---------- */
+    private void hookEmptyMediaLayout(ClassLoader cl) {
+        XC_MethodHook h = new XC_MethodHook() {
+            @Override
+            protected void beforeHookedMethod(MethodHookParam param) {
+                try {
+                    Object scope = param.args[0];
+                    long span = XposedHelpers.getLongField(scope, "spanSize");
+                    int w = (int) (span >> 32);
+                    int hgt = (int) (span & 0xFFFFFFFFL);
+                    if (w < STOCK_COLUMNS || w >= cols || hgt <= 1) return;
+                    XposedHelpers.setLongField(scope, "spanSize", (3L << 32) | (span & 0xFFFFFFFFL));
+                    param.setObjectExtra("span", span);
+                } catch (Throwable ignored) {
+                }
+            }
+
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                Object span = param.getObjectExtra("span");
+                if (span != null) XposedHelpers.setLongField(param.args[0], "spanSize", (long) span);
+            }
+        };
+        int count = 0;
+        for (String name : new String[]{"OneUI90EmptyMediaPlayerKt", "EmptyMediaPlayerKt"}) {
+            try {
+                Class<?> kt = XposedHelpers.findClass(
+                        "com.android.systemui.samsung.quicksetting.ui.tiles." + name, cl);
+                String prefix = name.substring(0, name.length() - 2); // ...Kt 제거
+                for (Method m : kt.getDeclaredMethods()) {
+                    Class<?>[] pt = m.getParameterTypes();
+                    if (!m.getName().startsWith(prefix) || m.getName().startsWith(prefix + "Header")) continue;
+                    if (pt.length == 0 || !pt[0].getName().endsWith("SpannableGridTileScope")) continue;
+                    XposedBridge.hookMethod(m, h);
+                    count++;
+                }
+            } catch (Throwable t) {
+                log("empty media hook " + name + " failed: " + t);
+            }
+        }
+        log("empty media layout hooks: " + count);
     }
 
     /* ---------- 아이콘+라벨 타일: 1줄 & 폭>=3 이면 라벨이 우하단으로 감 -> 2칸처럼 아이콘 옆에 ---------- */
