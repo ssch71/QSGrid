@@ -39,6 +39,10 @@ public class Hook implements IXposedHookLoadPackage {
     private static final String NORMALIZE_RESULT = NORMALIZER + "$GridLayoutNormalizeResult";
     private static final String GRID_TILE_DATA =
             "com.android.systemui.samsung.quicksetting.domain.model.GridTileData";
+    private static final String ITEMS_PKG = "com.android.systemui.samsung.quicksetting.domain.model.items.";
+    private static final String[] RESIZE_CLASSES = {
+            "GridTileItem", "MediaPlayer", "LegacyMediaPlayer", "Bar", "BarWithTile", "QuickTile"
+    };
     private static final String TILE_PACKING =
             "com.android.systemui.samsung.quicksetting.ui.base.reorder.TilePackingKt";
 
@@ -99,6 +103,7 @@ public class Hook implements IXposedHookLoadPackage {
             if (wide) hookPanelWidth();
             hookGridColumns(lpparam.classLoader);
             if (repack && cols != STOCK_COLUMNS) hookRepack(lpparam.classLoader);
+            if (cols > STOCK_COLUMNS) hookResizeLimits(lpparam.classLoader);
         }
         hookMethods(lpparam.classLoader);
     }
@@ -160,6 +165,19 @@ public class Hook implements IXposedHookLoadPackage {
                 if (!m.getName().equals("normalizeGridLayout")) continue;
                 XposedBridge.hookMethod(m, new XC_MethodHook() {
                     @Override
+                    protected void beforeHookedMethod(MethodHookParam param) {
+                        try {
+                            Map<String, Integer> widths = new HashMap<>();
+                            for (Object t : (List<?>) param.args[0]) {
+                                widths.put(tileKey(t), XposedHelpers.getIntField(t, "spanWidth"));
+                            }
+                            param.setObjectExtra("widths", widths);
+                        } catch (Throwable ignored) {
+                        }
+                    }
+
+                    @Override
+                    @SuppressWarnings("unchecked")
                     protected void afterHookedMethod(MethodHookParam param) {
                         try {
                             Object type = param.args[1];
@@ -167,7 +185,8 @@ public class Hook implements IXposedHookLoadPackage {
                             Object res = param.getResult();
                             if (res == null) return;
                             List<?> tiles = (List<?>) XposedHelpers.getObjectField(res, "gridTileDataList");
-                            List<Object> packed = repackTiles(tiles, tileCtor, packing);
+                            List<Object> packed = repackTiles(tiles,
+                                    (Map<String, Integer>) param.getObjectExtra("widths"), tileCtor, packing);
                             if (packed == null) return;
                             param.setResult(resultCtor.newInstance(packed,
                                     XposedHelpers.getBooleanField(res, "overlapRepairApplied"),
@@ -186,8 +205,62 @@ public class Hook implements IXposedHookLoadPackage {
         }
     }
 
-    private static List<Object> repackTiles(List<?> tiles, Constructor<?> tileCtor, Class<?> packing)
-            throws Exception {
+    /* ---------- 타일 크기 조절 최대 폭 4 -> 열 수 ---------- */
+    private void hookResizeLimits(ClassLoader cl) {
+        XC_MethodHook constraints = new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                Object c = param.getResult();
+                if (c == null) return;
+                long max = XposedHelpers.getLongField(c, "max");
+                if ((int) (max >> 32) != STOCK_COLUMNS) return;
+                XposedHelpers.setLongField(c, "max", (((long) cols) << 32) | (max & 0xFFFFFFFFL));
+            }
+        };
+        XC_MethodHook validate = new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                long r = (long) param.getResult();
+                int rw = (int) (r >> 32);
+                int req = (int) (((long) param.args[0]) >> 32);
+                if (rw != STOCK_COLUMNS || req <= STOCK_COLUMNS) return;
+                int gridCols = (int) param.args[1];
+                int offX = (int) (((long) param.args[2]) >> 32);
+                int w = Math.min(Math.min(req, gridCols - offX), cols);
+                if (w <= rw) return;
+                param.setResult((((long) w) << 32) | (r & 0xFFFFFFFFL));
+            }
+        };
+        int count = 0;
+        for (String name : RESIZE_CLASSES) {
+            try {
+                Class<?> cls = XposedHelpers.findClass(ITEMS_PKG + name, cl);
+                for (Method m : cls.getDeclaredMethods()) {
+                    if (java.lang.reflect.Modifier.isAbstract(m.getModifiers())) continue;
+                    Class<?>[] pt = m.getParameterTypes();
+                    if (m.getName().equals("resizeConstraints") && pt.length == 4) {
+                        XposedBridge.hookMethod(m, constraints);
+                        count++;
+                    } else if (m.getName().startsWith("validateTileSpanSize") && pt.length >= 3
+                            && pt[0] == long.class && pt[1] == int.class && pt[2] == long.class
+                            && m.getReturnType() == long.class) {
+                        XposedBridge.hookMethod(m, validate);
+                        count++;
+                    }
+                }
+            } catch (Throwable t) {
+                log("resize hook " + name + " failed: " + t);
+            }
+        }
+        log("resize hooks: " + count);
+    }
+
+    private static String tileKey(Object t) {
+        return XposedHelpers.getObjectField(t, "type") + "|" + XposedHelpers.getObjectField(t, "spec");
+    }
+
+    private static List<Object> repackTiles(List<?> tiles, Map<String, Integer> origWidths,
+            Constructor<?> tileCtor, Class<?> packing) throws Exception {
         if (tiles == null || tiles.isEmpty()) return null;
         List<Object> sorted = new ArrayList<>(tiles);
         sorted.sort((a, b) -> {
@@ -200,8 +273,18 @@ public class Hook implements IXposedHookLoadPackage {
         List<Object> placed = new ArrayList<>();
         List<Object> out = new ArrayList<>();
         for (Object t : sorted) {
-            int w = Math.min(XposedHelpers.getIntField(t, "spanWidth"), cols);
-            Object grid = XposedHelpers.callStaticMethod(packing, "placeTile", t, placed, cols);
+            int w = XposedHelpers.getIntField(t, "spanWidth");
+            Integer orig = origWidths != null ? origWidths.get(tileKey(t)) : null;
+            if (orig != null && orig > w && w == STOCK_COLUMNS) w = orig; // 4열 클램프 복원
+            w = Math.min(w, cols);
+            Object src = t;
+            if (w != XposedHelpers.getIntField(t, "spanWidth")) {
+                src = tileCtor.newInstance(XposedHelpers.getObjectField(t, "type"),
+                        XposedHelpers.getObjectField(t, "spec"),
+                        XposedHelpers.getIntField(t, "spanX"), XposedHelpers.getIntField(t, "spanY"),
+                        w, XposedHelpers.getIntField(t, "spanHeight"));
+            }
+            Object grid = XposedHelpers.callStaticMethod(packing, "placeTile", src, placed, cols);
             placed.add(grid);
             out.add(tileCtor.newInstance(
                     XposedHelpers.getObjectField(t, "type"),
