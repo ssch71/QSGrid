@@ -6,7 +6,10 @@ package io.github.ssch71.qsgrid;
 
 import android.content.res.Resources;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -30,6 +33,15 @@ public class Hook implements IXposedHookLoadPackage {
     private static final String GRID_METHOD_PREFIX = "QuickSettingTilePanelScrollableGrid";
     private static final int STOCK_COLUMNS = 4;
 
+    /* 저장된 타일 배치는 세로(PORTRAIT) 기준 4열로 정규화됨 -> 결과를 N열로 다시 패킹 */
+    private static final String NORMALIZER =
+            "com.android.systemui.samsung.quicksetting.data.datasource.GridTileLayoutNormalizer";
+    private static final String NORMALIZE_RESULT = NORMALIZER + "$GridLayoutNormalizeResult";
+    private static final String GRID_TILE_DATA =
+            "com.android.systemui.samsung.quicksetting.domain.model.GridTileData";
+    private static final String TILE_PACKING =
+            "com.android.systemui.samsung.quicksetting.ui.base.reorder.TilePackingKt";
+
     private static final String[] DEBUG_KEYWORDS = {
             "column", "tile", "row", "qs", "quick", "panel", "grid", "span"
     };
@@ -38,6 +50,7 @@ public class Hook implements IXposedHookLoadPackage {
     private static int quick = Prefs.DEF_QUICK;
     private static boolean debug;
     private static boolean wide = true;
+    private static boolean repack = true;
 
     /* 퀵패널 폭 dimen -> 알림창 폭 dimen */
     private static final Map<String, String> DIMEN_ALIAS = new HashMap<>();
@@ -65,6 +78,7 @@ public class Hook implements IXposedHookLoadPackage {
         quick = clamp(p.getInt(Prefs.K_QUICK, Prefs.DEF_QUICK), 1, 16);
         debug = p.getBoolean(Prefs.K_DEBUG, false);
         wide = p.getBoolean(Prefs.K_WIDE, true);
+        repack = p.getBoolean(Prefs.K_REPACK, true);
         resOverrides = Prefs.parse(p.getString(Prefs.K_RES, Prefs.DEF_RES), cols, quick);
         methodOverrides = Prefs.parse(p.getString(Prefs.K_METHODS, Prefs.DEF_METHODS), cols, quick);
         log("cols=" + cols + " quick=" + quick + " wide=" + wide + " res=" + resOverrides + " methods=" + methodOverrides);
@@ -79,8 +93,13 @@ public class Hook implements IXposedHookLoadPackage {
         if (!SYSUI.equals(lpparam.packageName) || !lpparam.isFirstApplication) return;
         loadPrefs();
         hookGetInteger();
-        if (wide) hookPanelWidth();
-        hookGridColumns(lpparam.classLoader);
+        if (!isTablet()) {
+            log("not a tablet (sw < 600dp), grid/width hooks skipped");
+        } else {
+            if (wide) hookPanelWidth();
+            hookGridColumns(lpparam.classLoader);
+            if (repack && cols != STOCK_COLUMNS) hookRepack(lpparam.classLoader);
+        }
         hookMethods(lpparam.classLoader);
     }
 
@@ -112,6 +131,87 @@ public class Hook implements IXposedHookLoadPackage {
         } catch (Throwable t) {
             log("grid hook failed: " + t);
         }
+    }
+
+    private static boolean isTablet() {
+        try {
+            return Resources.getSystem().getConfiguration().smallestScreenWidthDp >= 600;
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
+    /* ---------- 4열 배치 -> N열 재배치 ---------- */
+    private void hookRepack(ClassLoader cl) {
+        try {
+            final Class<?> normalizer = XposedHelpers.findClass(NORMALIZER, cl);
+            final Class<?> resultCls = XposedHelpers.findClass(NORMALIZE_RESULT, cl);
+            final Class<?> tileCls = XposedHelpers.findClass(GRID_TILE_DATA, cl);
+            final Class<?> packing = XposedHelpers.findClass(TILE_PACKING, cl);
+            final Constructor<?> tileCtor = tileCls.getDeclaredConstructor(
+                    String.class, String.class, int.class, int.class, int.class, int.class);
+            final Constructor<?> resultCtor = resultCls.getDeclaredConstructor(
+                    List.class, boolean.class, List.class);
+            tileCtor.setAccessible(true);
+            resultCtor.setAccessible(true);
+
+            int count = 0;
+            for (Method m : normalizer.getDeclaredMethods()) {
+                if (!m.getName().equals("normalizeGridLayout")) continue;
+                XposedBridge.hookMethod(m, new XC_MethodHook() {
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam param) {
+                        try {
+                            Object type = param.args[1];
+                            if (type == null || !"PORTRAIT".equals(type.toString())) return;
+                            Object res = param.getResult();
+                            if (res == null) return;
+                            List<?> tiles = (List<?>) XposedHelpers.getObjectField(res, "gridTileDataList");
+                            List<Object> packed = repackTiles(tiles, tileCtor, packing);
+                            if (packed == null) return;
+                            param.setResult(resultCtor.newInstance(packed,
+                                    XposedHelpers.getBooleanField(res, "overlapRepairApplied"),
+                                    XposedHelpers.getObjectField(res, "spanClampLogLines")));
+                            if (debug) log("repacked " + packed.size() + " tiles into " + cols + " columns");
+                        } catch (Throwable t) {
+                            log("repack failed: " + t);
+                        }
+                    }
+                });
+                count++;
+            }
+            log("repack hook: " + count + " method(s)");
+        } catch (Throwable t) {
+            log("repack hook failed: " + t);
+        }
+    }
+
+    private static List<Object> repackTiles(List<?> tiles, Constructor<?> tileCtor, Class<?> packing)
+            throws Exception {
+        if (tiles == null || tiles.isEmpty()) return null;
+        List<Object> sorted = new ArrayList<>(tiles);
+        sorted.sort((a, b) -> {
+            int ay = XposedHelpers.getIntField(a, "spanY"), by = XposedHelpers.getIntField(b, "spanY");
+            if (ay < 0) ay = Integer.MAX_VALUE;
+            if (by < 0) by = Integer.MAX_VALUE;
+            if (ay != by) return Integer.compare(ay, by);
+            return Integer.compare(XposedHelpers.getIntField(a, "spanX"), XposedHelpers.getIntField(b, "spanX"));
+        });
+        List<Object> placed = new ArrayList<>();
+        List<Object> out = new ArrayList<>();
+        for (Object t : sorted) {
+            int w = Math.min(XposedHelpers.getIntField(t, "spanWidth"), cols);
+            Object grid = XposedHelpers.callStaticMethod(packing, "placeTile", t, placed, cols);
+            placed.add(grid);
+            out.add(tileCtor.newInstance(
+                    XposedHelpers.getObjectField(t, "type"),
+                    XposedHelpers.getObjectField(t, "spec"),
+                    XposedHelpers.getIntField(grid, "x"),
+                    XposedHelpers.getIntField(grid, "y"),
+                    w,
+                    XposedHelpers.getIntField(grid, "height")));
+        }
+        return out;
     }
 
     /* ---------- integer 리소스 (QQS 타일 수 등) ---------- */

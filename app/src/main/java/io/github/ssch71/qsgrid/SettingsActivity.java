@@ -68,6 +68,11 @@ public class SettingsActivity extends Activity {
         wide.setChecked(prefs.getBoolean(Prefs.K_WIDE, true));
         root.addView(wide);
 
+        CheckBox repack = new CheckBox(this);
+        repack.setText("기존 4열 배치를 열 수에 맞게 자동 재배치");
+        repack.setChecked(prefs.getBoolean(Prefs.K_REPACK, true));
+        root.addView(repack);
+
         CheckBox debug = new CheckBox(this);
         debug.setText("디버그 로그 (adb logcat -s QSGrid 로 후보 리소스 이름 출력)");
         debug.setChecked(prefs.getBoolean(Prefs.K_DEBUG, false));
@@ -83,6 +88,7 @@ public class SettingsActivity extends Activity {
                     .putString(Prefs.K_METHODS, methods.getText().toString())
                     .putBoolean(Prefs.K_DEBUG, debug.isChecked())
                     .putBoolean(Prefs.K_WIDE, wide.isChecked())
+                    .putBoolean(Prefs.K_REPACK, repack.isChecked())
                     .apply();
             Toast.makeText(this, "저장됨 — SystemUI 재시작 필요", Toast.LENGTH_SHORT).show();
         });
