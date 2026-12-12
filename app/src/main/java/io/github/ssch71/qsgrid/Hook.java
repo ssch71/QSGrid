@@ -37,6 +37,14 @@ public class Hook implements IXposedHookLoadPackage {
     private static int cols = Prefs.DEF_COLS;
     private static int quick = Prefs.DEF_QUICK;
     private static boolean debug;
+    private static boolean wide = true;
+
+    /* 퀵패널 폭 dimen -> 알림창 폭 dimen */
+    private static final Map<String, String> DIMEN_ALIAS = new HashMap<>();
+    static {
+        DIMEN_ALIAS.put("qs_panel_width_tablet", "qs_panel_width_tablet_noti");
+    }
+    private static final Map<Integer, Integer> dimenCache = new HashMap<>();
     private static Map<String, Integer> resOverrides = Collections.emptyMap();
     private static Map<String, Integer> methodOverrides = Collections.emptyMap();
 
@@ -56,9 +64,10 @@ public class Hook implements IXposedHookLoadPackage {
         cols = clamp(p.getInt(Prefs.K_COLS, Prefs.DEF_COLS), 2, 10);
         quick = clamp(p.getInt(Prefs.K_QUICK, Prefs.DEF_QUICK), 1, 16);
         debug = p.getBoolean(Prefs.K_DEBUG, false);
+        wide = p.getBoolean(Prefs.K_WIDE, true);
         resOverrides = Prefs.parse(p.getString(Prefs.K_RES, Prefs.DEF_RES), cols, quick);
         methodOverrides = Prefs.parse(p.getString(Prefs.K_METHODS, Prefs.DEF_METHODS), cols, quick);
-        log("cols=" + cols + " quick=" + quick + " res=" + resOverrides + " methods=" + methodOverrides);
+        log("cols=" + cols + " quick=" + quick + " wide=" + wide + " res=" + resOverrides + " methods=" + methodOverrides);
     }
 
     private static int clamp(int v, int lo, int hi) {
@@ -70,6 +79,7 @@ public class Hook implements IXposedHookLoadPackage {
         if (!SYSUI.equals(lpparam.packageName) || !lpparam.isFirstApplication) return;
         loadPrefs();
         hookGetInteger();
+        if (wide) hookPanelWidth();
         hookGridColumns(lpparam.classLoader);
         hookMethods(lpparam.classLoader);
     }
@@ -137,6 +147,44 @@ public class Hook implements IXposedHookLoadPackage {
             idCache.put(id, ov);
         }
         return ov;
+    }
+
+    /* ---------- 퀵패널 폭 = 알림창 폭 ---------- */
+    private void hookPanelWidth() {
+        XposedHelpers.findAndHookMethod(Resources.class, "getDimensionPixelSize", int.class, new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                Resources res = (Resources) param.thisObject;
+                int target = dimenTarget(res, (int) param.args[0]);
+                if (target == 0) return;
+                try {
+                    param.setResult(res.getDimensionPixelSize(target));
+                } catch (Throwable ignored) {
+                }
+            }
+        });
+    }
+
+    private static int dimenTarget(Resources res, int id) {
+        synchronized (dimenCache) {
+            Integer c = dimenCache.get(id);
+            if (c != null) return c;
+        }
+        int target = 0;
+        try {
+            if (SYSUI.equals(res.getResourcePackageName(id))) {
+                String to = DIMEN_ALIAS.get(res.getResourceEntryName(id));
+                if (to != null) {
+                    target = res.getIdentifier(to, "dimen", SYSUI);
+                    log("dimen/" + res.getResourceEntryName(id) + " -> dimen/" + to + " (" + target + ")");
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        synchronized (dimenCache) {
+            dimenCache.put(id, target);
+        }
+        return target;
     }
 
     private static boolean interesting(String name) {

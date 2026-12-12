@@ -16,6 +16,7 @@ final class Prefs {
     static final String K_RES = "res_overrides_v2";
     static final String K_METHODS = "method_overrides_v2";
     static final String K_DEBUG = "debug";
+    static final String K_WIDE = "wide_panel";
 
     static final int DEF_COLS = 6;
     static final int DEF_QUICK = 8;

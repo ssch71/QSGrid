@@ -63,6 +63,11 @@ public class SettingsActivity extends Activity {
         EditText methods = multi(prefs.getString(Prefs.K_METHODS, Prefs.DEF_METHODS));
         root.addView(methods);
 
+        CheckBox wide = new CheckBox(this);
+        wide.setText("퀵패널 폭을 알림창 폭과 같게");
+        wide.setChecked(prefs.getBoolean(Prefs.K_WIDE, true));
+        root.addView(wide);
+
         CheckBox debug = new CheckBox(this);
         debug.setText("디버그 로그 (adb logcat -s QSGrid 로 후보 리소스 이름 출력)");
         debug.setChecked(prefs.getBoolean(Prefs.K_DEBUG, false));
@@ -77,6 +82,7 @@ public class SettingsActivity extends Activity {
                     .putString(Prefs.K_RES, res.getText().toString())
                     .putString(Prefs.K_METHODS, methods.getText().toString())
                     .putBoolean(Prefs.K_DEBUG, debug.isChecked())
+                    .putBoolean(Prefs.K_WIDE, wide.isChecked())
                     .apply();
             Toast.makeText(this, "저장됨 — SystemUI 재시작 필요", Toast.LENGTH_SHORT).show();
         });
