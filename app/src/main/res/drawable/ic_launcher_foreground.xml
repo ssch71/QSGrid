@@ -7,7 +7,7 @@
     android:viewportHeight="108">
     <path
         android:fillType="evenOdd"
-        android:pathData="M32.5,36.5h43a6.5,6.5 0,0 1,6.5,6.5v22a6.5,6.5 0,0 1,-6.5,6.5h-43a6.5,6.5 0,0 1,-6.5,-6.5v-22a6.5,6.5 0,0 1,6.5,-6.5zM32.8,39.1h42.4a4.2,4.2 0,0 1,4.2,4.2v21.4a4.2,4.2 0,0 1,-4.2,4.2h-42.4a4.2,4.2 0,0 1,-4.2,-4.2v-21.4a4.2,4.2 0,0 1,4.2,-4.2z">
+        android:pathData="M32.5,36.5h43a6.5,6.5 0,0 1,6.5,6.5v22a6.5,6.5 0,0 1,-6.5,6.5h-43a6.5,6.5 0,0 1,-6.5,-6.5v-22a6.5,6.5 0,0 1,6.5,-6.5zM32.5,37.7h43a5.3,5.3 0,0 1,5.3,5.3v22a5.3,5.3 0,0 1,-5.3,5.3h-43a5.3,5.3 0,0 1,-5.3,-5.3v-22a5.3,5.3 0,0 1,5.3,-5.3z">
             <aapt:attr name="android:fillColor">
                 <gradient android:type="linear" android:startX="54" android:startY="36.5" android:endX="54" android:endY="71.5">
                     <item android:offset="0" android:color="#FF9A9AA4" />
@@ -17,14 +17,14 @@
     </path>
     <path
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="0.7"
+        android:strokeWidth="0.45"
         android:strokeLineCap="round"
-        android:strokeAlpha="0.55"
-        android:pathData="M26.45,43a6.05,6.05 0,0 1,6.05,-6.05h43a6.05,6.05 0,0 1,6.05,6.05" />
+        android:strokeAlpha="0.6"
+        android:pathData="M26.3,43a6.2,6.2 0,0 1,6.2,-6.2h43a6.2,6.2 0,0 1,6.2,6.2" />
     <path
-        android:pathData="M32.8,39.1h42.4a4.2,4.2 0,0 1,4.2,4.2v21.4a4.2,4.2 0,0 1,-4.2,4.2h-42.4a4.2,4.2 0,0 1,-4.2,-4.2v-21.4a4.2,4.2 0,0 1,4.2,-4.2z">
+        android:pathData="M32.5,37.7h43a5.3,5.3 0,0 1,5.3,5.3v22a5.3,5.3 0,0 1,-5.3,5.3h-43a5.3,5.3 0,0 1,-5.3,-5.3v-22a5.3,5.3 0,0 1,5.3,-5.3z">
             <aapt:attr name="android:fillColor">
-                <gradient android:type="linear" android:startX="54" android:startY="39.1" android:endX="54" android:endY="68.9">
+                <gradient android:type="linear" android:startX="54" android:startY="37.7" android:endX="54" android:endY="70.3">
                     <item android:offset="0" android:color="#FF24242B" />
                     <item android:offset="1" android:color="#FF0B0B0E" />
                 </gradient>
