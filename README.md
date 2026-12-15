@@ -3,6 +3,8 @@
 One UI 9 태블릿 퀵패널 6열 복원 + 퀵패널 함께 보기 첫 화면 타일 수 지정 LSPosed 모듈.
 
 - 스코프: `com.android.systemui`
+- 최신 libxposed API 101 모듈이에요 (`META-INF/xposed/`). 예전 Xposed API를 쓰지 않아 LSPosed에 legacy 경고가 뜨지 않아요. API 101을 지원하는 LSPosed가 필요해요.
+- 설정은 LSPosed 원격 설정으로 SystemUI에 전달돼요. LSPosed에서 모듈을 켜 둬야 설정이 전달돼요.
 - 기본값: 6열 / 첫 화면 8개
 - 삼성 전용 리소스·메서드 이름은 디버그 로그(`adb logcat -s QSGrid`)로 찾아 설정 앱에 추가
 - 설정은 바꾸는 즉시 저장되고 SystemUI가 바로 다시 읽어요. 고급의 리소스·메서드 덮어쓰기만 SystemUI 재시작이 필요해요.

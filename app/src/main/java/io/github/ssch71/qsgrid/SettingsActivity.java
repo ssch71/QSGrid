@@ -83,6 +83,31 @@ public class SettingsActivity extends AppCompatActivity {
             }
         }
 
+        /* LSPosed 연결이 늦게 오거나 끊기면 경고를 갱신하고, 원격 값을 가져왔으면 화면을 다시 그린다 */
+        private final App.Listener service = (bound, reloaded) -> {
+            if (!isAdded()) return;
+            if (reloaded) {
+                requireActivity().recreate();
+                return;
+            }
+            Preference warn = findPreference("inactive_warning");
+            if (warn != null) warn.setVisible(!bound);
+        };
+
+        @Override
+        public void onStart() {
+            super.onStart();
+            App.addListener(service);
+            Preference warn = findPreference("inactive_warning");
+            if (warn != null) warn.setVisible(!App.isActive());
+        }
+
+        @Override
+        public void onStop() {
+            App.removeListener(service);
+            super.onStop();
+        }
+
         private void setVisible(String key, boolean visible) {
             Preference p = findPreference(key);
             if (p != null) p.setVisible(visible);

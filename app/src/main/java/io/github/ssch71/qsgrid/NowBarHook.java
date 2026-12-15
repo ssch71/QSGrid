@@ -13,9 +13,6 @@ import android.view.ViewGroup;
 
 import java.lang.reflect.Method;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
 
 /**
  * 상태바 Now Bar(진행 중 활동) 카드를 세로 화면에서도 왼쪽에 연다.
@@ -34,14 +31,14 @@ final class NowBarHook {
     private NowBarHook() {}
 
     private static void log(String s) {
-        XposedBridge.log("QSGrid: " + s);
+        Hooks.log(s);
         android.util.Log.i("QSGrid", s);
     }
 
     static void install(ClassLoader cl) {
         try {
-            Class<?> c = XposedHelpers.findClass(CONTROLLER, cl);
-            XC_MethodHook h = new XC_MethodHook() {
+            Class<?> c = Refl.findClass(CONTROLLER, cl);
+            MethodHook h = new MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     if (!Hook.nowBarLeft) return;
@@ -56,7 +53,7 @@ final class NowBarHook {
             for (Method m : c.getDeclaredMethods()) {
                 if (m.getReturnType() != PointF.class || m.getParameterTypes().length != 0) continue;
                 if (java.lang.reflect.Modifier.isStatic(m.getModifiers())) continue;
-                XposedBridge.hookMethod(m, h);
+                Hooks.hookMethod(m, h);
                 count++;
             }
             log("now bar hook: " + count + " method(s)");
@@ -65,15 +62,15 @@ final class NowBarHook {
         }
     }
 
-    private static void adjust(XC_MethodHook.MethodHookParam param) {
+    private static void adjust(MethodHook.MethodHookParam param) {
         PointF p = (PointF) param.getResult();
         if (p == null) return;
         Object self = param.thisObject;
-        Context ctx = (Context) XposedHelpers.getObjectField(self, "mContext");
+        Context ctx = (Context) Refl.getObjectField(self, "mContext");
         Resources res = ctx.getResources();
         if (res.getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) return;
-        View expanded = (View) XposedHelpers.getObjectField(self, "mExpandedView");
-        View stack = (View) XposedHelpers.getObjectField(self, "mCardStackView");
+        View expanded = (View) Refl.getObjectField(self, "mExpandedView");
+        View stack = (View) Refl.getObjectField(self, "mCardStackView");
         if (expanded == null || stack == null || stack.getWidth() == 0) return;
 
         float center = (expanded.getWidth() - stack.getWidth()) / 2f;

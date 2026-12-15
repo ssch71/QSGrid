@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string-array name="xposed_scope">
-        <item>com.android.systemui</item>
-    </string-array>
     <!-- AnimConfig.PRESETS / CURVES 와 순서가 같아야 함 -->
     <string-array name="preset_values" translatable="false">
         <item>stock</item>

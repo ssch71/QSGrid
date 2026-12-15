@@ -18,20 +18,12 @@ final class UiPrefs {
     private UiPrefs() {}
 
     /**
-     * 설정 화면이 쓸 SharedPreferences 지정. LSPosed 가 모듈을 켜 둬야 MODE_WORLD_READABLE 이 된다.
-     * @return 모듈이 활성화돼 SystemUI 가 읽을 수 있으면 true
+     * 설정 화면이 쓸 SharedPreferences 지정. 값은 앱 안에 저장되고, App 이 LSPosed 원격 설정으로 옮긴다.
+     * @return LSPosed 와 연결돼 SystemUI 로 설정이 전달되면 true
      */
-    @SuppressWarnings("deprecation")
     static boolean setup(PreferenceManager pm, Context ctx) {
-        boolean active;
-        try {
-            ctx.getSharedPreferences(Prefs.FILE, Context.MODE_WORLD_READABLE);
-            active = true;
-        } catch (SecurityException e) {
-            active = false;
-        }
         pm.setSharedPreferencesName(Prefs.FILE);
-        pm.setSharedPreferencesMode(active ? Context.MODE_WORLD_READABLE : Context.MODE_PRIVATE);
+        pm.setSharedPreferencesMode(Context.MODE_PRIVATE);
         SharedPreferences sp = pm.getSharedPreferences();
         SharedPreferences.Editor e = sp.edit();
         boolean dirty = false;
@@ -42,7 +34,7 @@ final class UiPrefs {
         // 예전 버전에서 커스텀 값을 저장해 뒀다면 다시 덮어쓰지 않음
         if (!sp.contains(AnimConfig.K_SEEDED) && AnimConfig.hasCustom(sp)) { e.putBoolean(AnimConfig.K_SEEDED, true); dirty = true; }
         if (dirty) e.apply();
-        return active;
+        return App.isActive();
     }
 
     /**

@@ -9,6 +9,7 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
 import android.animation.TimeInterpolator;
 import android.animation.ValueAnimator;
+import android.content.SharedPreferences;
 import android.view.View;
 
 import java.lang.reflect.Method;
@@ -16,10 +17,6 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XSharedPreferences;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
 
 /**
  * 퀵패널 애니메이션 길이/곡선 조절.
@@ -57,7 +54,7 @@ final class AnimHook {
     private AnimHook() {}
 
     private static void log(String s) {
-        XposedBridge.log("QSGrid: " + s);
+        Hooks.log(s);
         android.util.Log.i("QSGrid", s);
     }
 
@@ -72,14 +69,10 @@ final class AnimHook {
     }
 
     /** Hook 이 설정을 (다시) 읽을 때마다 불림 */
-    static void onPrefs(XSharedPreferences p) {
+    static void onPrefs(SharedPreferences p) {
         cfg = AnimConfig.load(p);
         log("anim: " + cfg);
         if (cl != null) ensureLazyHooks();
-    }
-
-    private static void refresh() {
-        Hook.poll();
     }
 
     private static boolean debug() {
@@ -95,11 +88,10 @@ final class AnimHook {
 
     /* ---------- 펼치기 / 접기 / 퀵패널 확장 플링 ---------- */
     private static void hookFling() {
-        XC_MethodHook h = new XC_MethodHook() {
+        MethodHook h = new MethodHook() {
             @Override
             protected void afterHookedMethod(MethodHookParam param) {
                 try {
-                    refresh();
                     if (cfg.segsStock()) return;
                     if (!(param.args[0] instanceof Animator)) return;
                     Animator a = (Animator) param.args[0];
@@ -119,14 +111,14 @@ final class AnimHook {
         };
         int total = 0;
         for (String name : FLING_CLASSES) {
-            Class<?> c = XposedHelpers.findClassIfExists(name, cl);
+            Class<?> c = Refl.findClassIfExists(name, cl);
             if (c == null) continue;
             int count = 0;
             for (Method m : c.getDeclaredMethods()) {
                 Class<?>[] pt = m.getParameterTypes();
                 if (!m.getName().equals("apply") || pt.length < 4) continue;
                 if (!Animator.class.isAssignableFrom(pt[0]) || pt[1] != float.class || pt[2] != float.class) continue;
-                XposedBridge.hookMethod(m, h);
+                Hooks.hookMethod(m, h);
                 count++;
             }
             log("anim fling hook: " + name + " " + count + " method(s)");
@@ -188,11 +180,10 @@ final class AnimHook {
     /* ---------- 팝오버 크기 전환 (함께 보기 <-> 전체 퀵패널) ---------- */
     private static void hookTransitionBlur() {
         try {
-            Class<?> mgr = XposedHelpers.findClass(POPOVER, cl);
-            XC_MethodHook h = new XC_MethodHook() {
+            Class<?> mgr = Refl.findClass(POPOVER, cl);
+            MethodHook h = new MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
-                    refresh();
                     transDepth.get()[0]++;
                 }
 
@@ -202,7 +193,7 @@ final class AnimHook {
                     if (d[0] > 0) d[0]--;
                 }
             };
-            int n = XposedBridge.hookAllMethods(mgr, "transitionBlurAnim", h).size();
+            int n = Hooks.hookAllMethods(mgr, "transitionBlurAnim", h).size();
             log("anim transition hook: " + n + " method(s)");
         } catch (Throwable t) {
             log("anim transition hook failed: " + t);
@@ -212,7 +203,7 @@ final class AnimHook {
     /** transitionBlurAnim 안에서 시작되는 애니메이터만 바꾼다. */
     private static void hookAnimatorStart() {
         startHooked = true;
-        XC_MethodHook h = new XC_MethodHook() {
+        MethodHook h = new MethodHook() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
                 if (transDepth.get()[0] == 0) return;
@@ -224,8 +215,8 @@ final class AnimHook {
             }
         };
         try {
-            XposedHelpers.findAndHookMethod(ValueAnimator.class, "start", h);
-            XposedHelpers.findAndHookMethod(AnimatorSet.class, "start", h);
+            Hooks.findAndHookMethod(ValueAnimator.class, "start", h);
+            Hooks.findAndHookMethod(AnimatorSet.class, "start", h);
             log("anim start hook ok");
         } catch (Throwable t) {
             log("anim start hook failed: " + t);
@@ -236,12 +227,11 @@ final class AnimHook {
     private static void hookSpring() {
         springHooked = true;
         try {
-            Class<?> mgr = XposedHelpers.findClass(POPOVER, cl);
-            XposedBridge.hookAllMethods(mgr, "setBlurArea", new XC_MethodHook() {
+            Class<?> mgr = Refl.findClass(POPOVER, cl);
+            Hooks.hookAllMethods(mgr, "setBlurArea", new MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     try {
-                        refresh();
                         AnimConfig c = cfg;
                         if (!c.spring) {
                             if (springActive) {
@@ -251,11 +241,11 @@ final class AnimHook {
                             return;
                         }
                         Object m = param.thisObject;
-                        View panel = (View) XposedHelpers.getObjectField(m, "mView");
+                        View panel = (View) Refl.getObjectField(m, "mView");
                         if (panel == null) return;
-                        View anchor = (View) XposedHelpers.getObjectField(m, "blurView");
-                        boolean pop = (boolean) XposedHelpers.callMethod(m, "getNeedToPopOver");
-                        float e = (float) XposedHelpers.callMethod(m, "getShadeExpansion");
+                        View anchor = (View) Refl.getObjectField(m, "blurView");
+                        boolean pop = (boolean) Refl.callMethod(m, "getNeedToPopOver");
+                        float e = (float) Refl.callMethod(m, "getShadeExpansion");
                         spring.configure(c.minScale / 100f, c.stiffness, c.damping / 100f, c.drop);
                         springActive = true;
                         spring.update(panel, anchor, pop, e);
