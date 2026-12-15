@@ -6,6 +6,7 @@ package io.github.ssch71.qsgrid;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -73,10 +74,10 @@ public class SettingsActivity extends Activity {
         repack.setChecked(prefs.getBoolean(Prefs.K_REPACK, true));
         root.addView(repack);
 
-        root.addView(text("실험적 기능", true));
-        CheckBox anim = new CheckBox(this);
-        anim.setText("팝오버 열기/닫기 애니메이션 강화");
-        anim.setChecked(prefs.getBoolean(Prefs.K_ANIM, false));
+        root.addView(text("애니메이션", true));
+        Button anim = new Button(this);
+        anim.setText("퀵패널 애니메이션 설정");
+        anim.setOnClickListener(v -> startActivity(new Intent(this, AnimSettingsActivity.class)));
         root.addView(anim);
 
         CheckBox debug = new CheckBox(this);
@@ -95,7 +96,6 @@ public class SettingsActivity extends Activity {
                     .putBoolean(Prefs.K_DEBUG, debug.isChecked())
                     .putBoolean(Prefs.K_WIDE, wide.isChecked())
                     .putBoolean(Prefs.K_REPACK, repack.isChecked())
-                    .putBoolean(Prefs.K_ANIM, anim.isChecked())
                     .apply();
             Toast.makeText(this, "저장됨 — SystemUI 재시작 필요", Toast.LENGTH_SHORT).show();
         });

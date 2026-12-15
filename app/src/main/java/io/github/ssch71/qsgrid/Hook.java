@@ -56,7 +56,7 @@ public class Hook implements IXposedHookLoadPackage {
     private static boolean debug;
     private static boolean wide = true;
     private static boolean repack = true;
-    private static boolean popAnim;
+    private static XSharedPreferences sharedPrefs;
 
     /* 퀵패널 폭 dimen -> 알림창 폭 dimen */
     private static final Map<String, String> DIMEN_ALIAS = new HashMap<>();
@@ -79,13 +79,13 @@ public class Hook implements IXposedHookLoadPackage {
     private static void loadPrefs() {
         XSharedPreferences p = new XSharedPreferences(Prefs.PKG, Prefs.FILE);
         p.reload();
+        sharedPrefs = p;
         if (!p.getFile().canRead()) log("prefs not readable, using defaults");
         cols = clamp(p.getInt(Prefs.K_COLS, Prefs.DEF_COLS), 2, 10);
         quick = clamp(p.getInt(Prefs.K_QUICK, Prefs.DEF_QUICK), 1, 16);
         debug = p.getBoolean(Prefs.K_DEBUG, false);
         wide = p.getBoolean(Prefs.K_WIDE, true);
         repack = p.getBoolean(Prefs.K_REPACK, true);
-        popAnim = p.getBoolean(Prefs.K_ANIM, false);
         resOverrides = Prefs.parse(p.getString(Prefs.K_RES, Prefs.DEF_RES), cols, quick);
         methodOverrides = Prefs.parse(p.getString(Prefs.K_METHODS, Prefs.DEF_METHODS), cols, quick);
         log("cols=" + cols + " quick=" + quick + " wide=" + wide + " res=" + resOverrides + " methods=" + methodOverrides);
@@ -115,7 +115,7 @@ public class Hook implements IXposedHookLoadPackage {
             hookWideLabel(lpparam.classLoader);
         }
         if (quick != STOCK_QUICK) hookTopCustomizer(lpparam.classLoader);
-        if (popAnim) hookPopOverAnim(lpparam.classLoader);
+        AnimHook.init(lpparam.classLoader, sharedPrefs, debug);
         hookMethods(lpparam.classLoader);
     }
 
@@ -374,34 +374,6 @@ public class Hook implements IXposedHookLoadPackage {
             }
         }
         log("empty media layout hooks: " + count);
-    }
-
-    /* ---------- 실험적: 팝오버 열기/닫기 스프링 애니메이션 ---------- */
-    private final PopOverSpring spring = new PopOverSpring();
-
-    private void hookPopOverAnim(ClassLoader cl) {
-        try {
-            Class<?> mgr = XposedHelpers.findClass("com.android.systemui.shade.PanelPopOverManager", cl);
-            XposedBridge.hookAllMethods(mgr, "setBlurArea", new XC_MethodHook() {
-                @Override
-                protected void afterHookedMethod(MethodHookParam param) {
-                    try {
-                        Object m = param.thisObject;
-                        android.view.View panel = (android.view.View) XposedHelpers.getObjectField(m, "mView");
-                        if (panel == null) return;
-                        android.view.View anchor = (android.view.View) XposedHelpers.getObjectField(m, "blurView");
-                        boolean pop = (boolean) XposedHelpers.callMethod(m, "getNeedToPopOver");
-                        float e = (float) XposedHelpers.callMethod(m, "getShadeExpansion");
-                        spring.update(panel, anchor, pop, e);
-                    } catch (Throwable t) {
-                        if (debug) log("popover anim: " + t);
-                    }
-                }
-            });
-            log("popover anim hook ok");
-        } catch (Throwable t) {
-            log("popover anim hook failed: " + t);
-        }
     }
 
     /* ---------- 함께 보기 버튼 편집 화면: 윗줄 칸 수가 6으로 하드코딩 -> quick ---------- */

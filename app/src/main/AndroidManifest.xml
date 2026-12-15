@@ -10,6 +10,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".AnimSettingsActivity"
+            android:exported="false"
+            android:label="퀵패널 애니메이션" />
         <meta-data android:name="xposedmodule" android:value="true" />
         <meta-data android:name="xposeddescription" android:value="One UI 태블릿 퀵패널 6열 + 함께보기 첫 화면 타일 8개" />
         <meta-data android:name="xposedminversion" android:value="93" />
