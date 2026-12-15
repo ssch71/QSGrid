@@ -112,6 +112,35 @@
             app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
+    <PreferenceCategory
+        android:key="cat_switch"
+        android:title="@string/seg_switch"
+        app:iconSpaceReserved="false">
+        <SeekBarPreference
+            android:key="anim_switch_scale"
+            android:title="@string/scale_title"
+            android:defaultValue="100"
+            android:max="300"
+            app:min="25"
+            app:seekBarIncrement="5"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            android:key="anim_switch_curve"
+            android:title="@string/curve_title"
+            android:entries="@array/curve_labels"
+            android:entryValues="@array/curve_values"
+            android:defaultValue="stock"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <EditTextPreference
+            android:key="anim_switch_bezier"
+            android:title="@string/bezier_title"
+            android:dialogMessage="@string/bezier_hint"
+            android:defaultValue="0.4,0,0.2,1"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
 
     <PreferenceCategory
         android:key="cat_spring"
@@ -167,6 +196,12 @@
             android:selectable="false"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
+
+    <Preference
+        android:key="custom_reset"
+        android:title="@string/reset_title"
+        android:summary="@string/reset_summary"
+        app:iconSpaceReserved="false" />
 
     <Preference
         android:key="anim_note"

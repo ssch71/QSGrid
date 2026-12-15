@@ -37,6 +37,12 @@
     <string name="seg_open">展开 (下拉时)</string>
     <string name="seg_close">收起 (上滑时)</string>
     <string name="seg_trans">扩展切换 (简洁视图 ↔ 完整快捷面板)</string>
+    <string name="seg_switch">通知 ↔ 快捷面板切换 (左右滑动)</string>
+    <string name="reset_title">重置自定义值</string>
+    <string name="reset_summary" formatted="false">将所有值恢复为默认 (时长 100%、默认曲线、关闭回弹)</string>
+    <string name="reset_confirm">要重置所有自定义动画值吗？</string>
+    <string name="reset_ok">重置</string>
+    <string name="reset_done">已重置自定义值</string>
     <string name="scale_title" formatted="false">时长 (%)</string>
     <string name="curve_title">曲线</string>
     <string name="bezier_title">贝塞尔数值</string>
@@ -59,11 +65,11 @@
         <item>自定义</item>
     </string-array>
     <string-array name="preset_descs">
-        <item>保持原样，不改动动画。</item>
-        <item>以无回弹的标准曲线平稳地展开和收起。</item>
-        <item>将时长缩短到约 60%，曲线保持原样。</item>
-        <item>时长略长，并使用末尾缓慢停下的曲线。</item>
-        <item>直接使用下方调整的数值。</item>
+        <item>保持默认，不修改动画。</item>
+        <item>像旧版 One UI 一样使用匀称的标准曲线，稍慢一些。</item>
+        <item>时长缩短约一半，结尾立即停下，明显更快。</item>
+        <item>时长大幅延长，结尾像滑行一样慢慢停下。</item>
+        <item>使用下方设置的数值。</item>
     </string-array>
     <string-array name="curve_labels">
         <item>保持原样</item>

@@ -130,8 +130,12 @@ final class AnimHook {
     /** 플링을 건 쪽이 누구인지 스택으로 판별. 퀵패널과 상관없는 플링(알림 밀기 등)은 -1. */
     private static int caller() {
         String first = null;
+        // 스택 위쪽(가까운 호출자)부터 본다. 좌우 전환도 SecNotificationPanelViewController 를 거치므로
+        // PanelSlideEventHandler 를 먼저 걸러야 펼치기/접기로 잘못 분류되지 않는다.
         for (StackTraceElement e : new Throwable().getStackTrace()) {
             String n = e.getClassName();
+            if (n.contains("PanelSlideEventHandler")) return AnimConfig.SWITCH;
+            if (n.contains("SubScreen")) return -1;     // 플립 커버 화면 퀵패널
             if (n.contains("QuickSettingsController")) return AnimConfig.TRANS;
             if (n.contains("NotificationPanelViewController")) return OPEN_OR_CLOSE;
             if (first == null && !n.contains("FlingAnimationUtils")
@@ -150,9 +154,63 @@ final class AnimHook {
             @Override
             public void onAnimationStart(Animator animation) {
                 animation.removeListener(this);
-                adjust(animation, seg, false);
+                adjustFling(animation, seg);
             }
         });
+    }
+
+    /* 손을 뗄 때의 플링 길이 보정. 플링은 손 속도에 맞춰 짧게(빠르게 던지면 100ms 안팎) 잡히므로
+     * 배율만 곱하면 차이가 거의 안 느껴진다. 배율이 1보다 크면 최소 길이, 작으면 최대 길이도 같이 맞춘다. */
+    private static final long FLING_FLOOR_MS = 240, FLING_CEIL_MS = 360;
+
+    /**
+     * 플링 애니메이터의 길이/곡선을 바꾼다. 곡선을 통째로 바꾸면 손을 뗀 순간 속도가 튀어 어색하므로,
+     * 원래 곡선의 시작 기울기(= 손 속도)를 새 길이에 맞춰 이어 붙이고 끝 모양만 고른 곡선을 따른다.
+     */
+    private static void adjustFling(Animator a, int seg) {
+        AnimConfig.Seg s = cfg.seg(seg);
+        if (s.isStock() || !(a instanceof ValueAnimator)) {
+            adjust(a, seg, false);
+            return;
+        }
+        long before = a.getDuration();
+        if (before <= 0) return;
+        Long mine = touched.get(a);
+        if (mine != null && mine == before) return;
+        float scale = s.scale / 100f;
+        long after = Math.round(before * scale);
+        if (scale > 1f) after = Math.max(after, Math.round(FLING_FLOOR_MS * scale));
+        else if (scale < 1f) after = Math.min(after, Math.round(FLING_CEIL_MS * scale));
+        after = Math.max(16L, after);
+
+        TimeInterpolator orig = ((ValueAnimator) a).getInterpolator();
+        float k0 = startSlope(orig);
+        float k = Math.max(0f, Math.min(8f, k0 * after / (float) before));
+        float[] p = s.points();
+        float x2 = p != null ? p[2] : AnimConfig.FLING_END[0];
+        float y2 = p != null ? p[3] : AnimConfig.FLING_END[1];
+        float x1 = 0.3f;
+        if (k * x1 > 1f) x1 = 1f / k;
+        float y1 = x1 * k;
+        a.setDuration(after);
+        a.setInterpolator(new android.view.animation.PathInterpolator(x1, y1, x2, y2));
+        touched.put(a, after);
+        if (debug()) {
+            log("anim " + AnimConfig.SEG_KEYS[seg] + " fling: " + before + "ms -> " + after + "ms, start slope "
+                    + k0 + " -> " + k + ", end " + x2 + "," + y2);
+        }
+    }
+
+    /** 보간 곡선의 시작 기울기 (0 근처에서 진행률/시간). 알 수 없으면 1. */
+    private static float startSlope(TimeInterpolator ip) {
+        if (ip == null) return 1f;
+        try {
+            float t = 0.01f;
+            float k = ip.getInterpolation(t) / t;
+            return Float.isNaN(k) || Float.isInfinite(k) ? 1f : Math.max(0f, k);
+        } catch (Throwable t) {
+            return 1f;
+        }
     }
 
     private static void adjust(Animator a, int seg, boolean withDelay) {

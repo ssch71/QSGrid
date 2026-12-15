@@ -35,8 +35,10 @@ final class AnimConfig {
 
     static final int SCALE_MIN = 25, SCALE_MAX = 300;
 
-    static final int OPEN = 0, CLOSE = 1, TRANS = 2;
-    static final String[] SEG_KEYS = {"open", "close", "trans"};
+    static final int OPEN = 0, CLOSE = 1, TRANS = 2, SWITCH = 3;
+    static final String[] SEG_KEYS = {"open", "close", "trans", "switch"};
+    /** 손을 떼며 던지는 플링에서 곡선 끝부분만 쓸 때, 순정 곡선 대신 쓰는 끝 모양 (FlingAnimationUtils 와 비슷) */
+    static final float[] FLING_END = {0.35f, 1f};
 
     /* 키 */
     static final String K_PRESET = "anim_preset";
@@ -75,17 +77,18 @@ final class AnimConfig {
             return scale == 100 && C_STOCK.equals(curve);
         }
 
+        /** 고른 곡선의 베지어 점 4개. null = 순정 유지 */
+        float[] points() {
+            if (C_BEZIER.equals(curve)) return parseBezier(bezier);
+            int i = indexOf(CURVES, curve);
+            return i >= 0 ? CURVE_POINTS[i] : null;
+        }
+
         /** null = 원래 보간 그대로 */
         synchronized TimeInterpolator interpolator() {
             String key = curve + "|" + bezier;
             if (key.equals(cachedFor)) return cached;
-            float[] p = null;
-            if (C_BEZIER.equals(curve)) {
-                p = parseBezier(bezier);
-            } else {
-                int i = indexOf(CURVES, curve);
-                if (i >= 0) p = CURVE_POINTS[i];
-            }
+            float[] p = points();
             cached = p == null ? null : new PathInterpolator(p[0], p[1], p[2], p[3]);
             cachedFor = key;
             return cached;
@@ -98,7 +101,7 @@ final class AnimConfig {
     }
 
     String preset = STOCK;
-    final Seg[] segs = {new Seg(), new Seg(), new Seg()};
+    final Seg[] segs = {new Seg(), new Seg(), new Seg(), new Seg()};
     boolean spring;
     int stiffness = 420;    // N/m 비슷한 단위
     int damping = 55;       // 감쇠비 x100
@@ -131,19 +134,25 @@ final class AnimConfig {
         c.preset = id;
         switch (id) {
             case CLASSIC:
-                c.segs[OPEN] = new Seg(100, "standard");
+                // 예전 One UI 처럼 일정한 표준 곡선, 조금 여유 있게
+                c.segs[OPEN] = new Seg(115, "standard");
                 c.segs[CLOSE] = new Seg(100, "standard");
-                c.segs[TRANS] = new Seg(100, "standard");
+                c.segs[TRANS] = new Seg(115, "standard");
+                c.segs[SWITCH] = new Seg(115, "standard");
                 break;
             case FAST:
-                c.segs[OPEN] = new Seg(60, C_STOCK);
-                c.segs[CLOSE] = new Seg(55, C_STOCK);
-                c.segs[TRANS] = new Seg(60, C_STOCK);
+                // 절반 정도 길이, 바로 멈추는 강한 감속
+                c.segs[OPEN] = new Seg(50, "strong");
+                c.segs[CLOSE] = new Seg(45, "strong");
+                c.segs[TRANS] = new Seg(50, "strong");
+                c.segs[SWITCH] = new Seg(50, "strong");
                 break;
             case SMOOTH:
-                c.segs[OPEN] = new Seg(135, "strong");
-                c.segs[CLOSE] = new Seg(125, "decel");
-                c.segs[TRANS] = new Seg(130, "smooth");
+                // 훨씬 길게, 끝에서 천천히 미끄러지듯 멈춤
+                c.segs[OPEN] = new Seg(175, "decel");
+                c.segs[CLOSE] = new Seg(150, "decel");
+                c.segs[TRANS] = new Seg(165, "smooth");
+                c.segs[SWITCH] = new Seg(165, "decel");
                 break;
             default:
                 c.preset = indexOf(PRESETS, id) >= 0 ? id : STOCK;

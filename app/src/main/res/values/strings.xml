@@ -38,6 +38,12 @@
     <string name="seg_open">Pull down (opening)</string>
     <string name="seg_close">Push up (closing)</string>
     <string name="seg_trans">Expand to the full quick panel</string>
+    <string name="seg_switch">Switch between notifications and quick panel (side swipe)</string>
+    <string name="reset_title">Reset custom values</string>
+    <string name="reset_summary" formatted="false">Puts every value back to stock: 100% length, stock curve, bounce off</string>
+    <string name="reset_confirm">Reset all custom animation values?</string>
+    <string name="reset_ok">Reset</string>
+    <string name="reset_done">Custom values reset</string>
     <string name="scale_title" formatted="false">Length (%)</string>
     <string name="curve_title">Curve</string>
     <string name="bezier_title">Bézier points</string>
@@ -60,10 +66,10 @@
         <item>Custom</item>
     </string-array>
     <string-array name="preset_descs">
-        <item>Stock animation, left untouched.</item>
-        <item>Opens and closes on a steady standard curve with no bounce.</item>
-        <item>About 60% of the stock length, on the stock curve.</item>
-        <item>A little longer, easing to a slow stop.</item>
+        <item>Stock. Animations aren\'t changed.</item>
+        <item>A steady standard curve, a little slower, like older One UI.</item>
+        <item>About half the length with a sharp stop. Clearly snappier.</item>
+        <item>Much longer, gliding to a slow stop at the end.</item>
         <item>Uses the values you set below.</item>
     </string-array>
     <string-array name="curve_labels">

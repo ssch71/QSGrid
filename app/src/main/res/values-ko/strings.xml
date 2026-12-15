@@ -37,6 +37,12 @@
     <string name="seg_open">펼치기 (내릴 때)</string>
     <string name="seg_close">접기 (올릴 때)</string>
     <string name="seg_trans">확장 전환 (함께 보기 ↔ 전체 퀵패널)</string>
+    <string name="seg_switch">알림 ↔ 퀵패널 전환 (좌우로 밀기)</string>
+    <string name="reset_title">커스텀 값 초기화</string>
+    <string name="reset_summary" formatted="false">모든 값을 순정(길이 100%, 순정 곡선, 튕김 끔)으로 되돌려요</string>
+    <string name="reset_confirm">커스텀 애니메이션 값을 모두 초기화할까요?</string>
+    <string name="reset_ok">초기화</string>
+    <string name="reset_done">커스텀 값을 초기화했어요</string>
     <string name="scale_title" formatted="false">길이 (%)</string>
     <string name="curve_title">곡선</string>
     <string name="bezier_title">베지어 값</string>
@@ -60,9 +66,9 @@
     </string-array>
     <string-array name="preset_descs">
         <item>순정 그대로. 애니메이션을 건드리지 않아요.</item>
-        <item>튕김 없이 일정한 표준 곡선으로 열고 닫아요.</item>
-        <item>길이를 약 60%로 줄여요. 곡선은 순정 그대로예요.</item>
-        <item>조금 더 길게, 끝에서 천천히 멈추는 곡선을 써요.</item>
+        <item>예전 One UI처럼 일정한 표준 곡선으로, 조금 여유 있게 움직여요.</item>
+        <item>길이를 절반 정도로 줄이고 끝에서 바로 멈춰요. 확실히 빨라요.</item>
+        <item>훨씬 길게, 끝에서 미끄러지듯 천천히 멈춰요.</item>
         <item>아래에서 조절한 값을 그대로 적용해요.</item>
     </string-array>
     <string-array name="curve_labels">

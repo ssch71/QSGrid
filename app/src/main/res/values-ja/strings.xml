@@ -37,6 +37,12 @@
     <string name="seg_open">展開 (下にスワイプ)</string>
     <string name="seg_close">折りたたみ (上にスワイプ)</string>
     <string name="seg_trans">拡張の切り替え (簡易表示 ↔ クイックパネル全体)</string>
+    <string name="seg_switch">通知 ↔ クイックパネルの切り替え (左右スワイプ)</string>
+    <string name="reset_title">カスタム値をリセット</string>
+    <string name="reset_summary" formatted="false">すべての値を標準 (長さ 100%、標準のカーブ、バウンスなし) に戻します</string>
+    <string name="reset_confirm">カスタムのアニメーション値をすべてリセットしますか？</string>
+    <string name="reset_ok">リセット</string>
+    <string name="reset_done">カスタム値をリセットしました</string>
     <string name="scale_title" formatted="false">長さ (%)</string>
     <string name="curve_title">カーブ</string>
     <string name="bezier_title">ベジェの値</string>
@@ -59,11 +65,11 @@
         <item>カスタム</item>
     </string-array>
     <string-array name="preset_descs">
-        <item>純正のまま。アニメーションには手を加えません。</item>
-        <item>跳ね返りのない一定の標準カーブで開閉します。</item>
-        <item>長さを約60%に短縮します。カーブは純正のままです。</item>
-        <item>少し長めにして、最後にゆっくり止まるカーブを使います。</item>
-        <item>下で調整した値をそのまま適用します。</item>
+        <item>標準のまま。アニメーションは変更しません。</item>
+        <item>以前の One UI のような一定の標準カーブで、少しゆったり動きます。</item>
+        <item>長さを約半分にして、最後にすぐ止まります。はっきり速くなります。</item>
+        <item>ずっと長く、最後は滑るようにゆっくり止まります。</item>
+        <item>下で設定した値をそのまま使います。</item>
     </string-array>
     <string-array name="curve_labels">
         <item>純正のまま</item>

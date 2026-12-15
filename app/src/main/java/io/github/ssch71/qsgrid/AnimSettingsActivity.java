@@ -18,6 +18,7 @@ import androidx.preference.SeekBarPreference;
 import androidx.preference.SwitchPreferenceCompat;
 
 import com.google.android.material.color.DynamicColors;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 /** 퀵패널 애니메이션: 프리셋 + 커스텀 세부 조절. 바꾸는 즉시 다음 애니메이션부터 적용된다. */
 public class AnimSettingsActivity extends AppCompatActivity {
@@ -42,7 +43,7 @@ public class AnimSettingsActivity extends AppCompatActivity {
     }
 
     public static class AnimFragment extends PreferenceFragmentCompat {
-        private static final String[] SEG_CATS = {"cat_open", "cat_close", "cat_trans"};
+        private static final String[] SEG_CATS = {"cat_open", "cat_close", "cat_trans", "cat_switch"};
 
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
@@ -90,6 +91,23 @@ public class AnimSettingsActivity extends AppCompatActivity {
                     return false;
                 });
             }
+
+            Preference reset = findPreference("custom_reset");
+            if (reset != null) {
+                reset.setOnPreferenceClickListener(p -> {
+                    new MaterialAlertDialogBuilder(requireContext())
+                            .setTitle(R.string.reset_title)
+                            .setMessage(R.string.reset_confirm)
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .setPositiveButton(R.string.reset_ok, (d, w) -> {
+                                // 커스텀 값을 모두 순정 값(100%, 순정 곡선, 튕김 끔)으로
+                                seed(AnimConfig.preset(AnimConfig.STOCK));
+                                Toast.makeText(requireContext(), R.string.reset_done, Toast.LENGTH_SHORT).show();
+                            })
+                            .show();
+                    return true;
+                });
+            }
         }
 
         /* LSPosed 연결이 늦게 오거나 끊기면 경고를 갱신하고, 원격 값을 가져왔으면 화면을 다시 그린다 */
@@ -124,8 +142,11 @@ public class AnimSettingsActivity extends AppCompatActivity {
                 Preference cat = findPreference(key);
                 if (cat != null) cat.setVisible(custom);
             }
+            // 팝오버 튕김은 태블릿 팝오버에만 걸린다
             Preference spring = findPreference("cat_spring");
-            if (spring != null) spring.setVisible(custom);
+            if (spring != null) spring.setVisible(custom && UiPrefs.isTablet());
+            Preference reset = findPreference("custom_reset");
+            if (reset != null) reset.setVisible(custom);
         }
 
         private void seed(AnimConfig c) {
