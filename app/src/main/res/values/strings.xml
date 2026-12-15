@@ -5,6 +5,9 @@
     <string name="title_anim">Quick panel animation</string>
     <string name="inactive_title">Module isn\'t active</string>
     <string name="inactive_summary">Turn on QS Grid in LSPosed, then restart SystemUI. Until then, settings don\'t reach SystemUI.</string>
+    <string name="cat_quick">Quick settings</string>
+    <string name="quick8_title">8 tiles on first pull-down</string>
+    <string name="quick8_summary">Show 8 tiles instead of 6 when you pull down once</string>
     <string name="cat_grid">Grid</string>
     <string name="cols_title">Quick panel columns</string>
     <string name="cols_summary">Default 6</string>

@@ -4,6 +4,9 @@
     <string name="title_anim">快捷面板动画</string>
     <string name="inactive_title">模块未启用</string>
     <string name="inactive_summary">请在 LSPosed 中启用 QS Grid，然后重启 SystemUI。在此之前，设置不会传递到 SystemUI。</string>
+    <string name="cat_quick">快捷设置</string>
+    <string name="quick8_title">首次下拉显示 8 个磁贴</string>
+    <string name="quick8_summary">下拉一次时显示 8 个磁贴，而不是 6 个</string>
     <string name="cat_grid">网格</string>
     <string name="cols_title">快捷面板列数</string>
     <string name="cols_summary">默认 6</string>

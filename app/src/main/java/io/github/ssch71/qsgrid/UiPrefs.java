@@ -45,6 +45,18 @@ final class UiPrefs {
         return active;
     }
 
+    /**
+     * SystemUI 쪽 Hook.isTablet() 과 같은 기준 (smallestScreenWidthDp >= 600).
+     * 같은 기준이어야 화면에 보이는 옵션과 실제로 걸리는 훅이 맞는다.
+     */
+    static boolean isTablet() {
+        try {
+            return android.content.res.Resources.getSystem().getConfiguration().smallestScreenWidthDp >= 600;
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
     /** 덮어쓰기 목록 입력창: 여러 줄, 고정폭 */
     static void multiline(EditText et) {
         et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE

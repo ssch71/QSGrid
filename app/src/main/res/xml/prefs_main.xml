@@ -10,7 +10,22 @@
         app:isPreferenceVisible="false"
         app:iconSpaceReserved="false" />
 
+    <!-- 폰: 첫 화면 타일 8개 켜고 끄기만 -->
     <PreferenceCategory
+        android:key="cat_quick"
+        android:title="@string/cat_quick"
+        app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            android:key="quick_eight"
+            android:title="@string/quick8_title"
+            android:summary="@string/quick8_summary"
+            android:persistent="false"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <!-- 태블릿 전용 -->
+    <PreferenceCategory
+        android:key="cat_grid"
         android:title="@string/cat_grid"
         app:iconSpaceReserved="false">
         <SeekBarPreference
@@ -34,6 +49,7 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:key="cat_layout"
         android:title="@string/cat_layout"
         app:iconSpaceReserved="false">
         <SwitchPreferenceCompat

@@ -4,6 +4,9 @@
     <string name="title_anim">快速面板動畫</string>
     <string name="inactive_title">模組未啟用</string>
     <string name="inactive_summary">請在 LSPosed 中啟用 QS Grid，然後重新啟動 SystemUI。在此之前，設定不會傳遞到 SystemUI。</string>
+    <string name="cat_quick">快速設定</string>
+    <string name="quick8_title">第一次下拉顯示 8 個圖塊</string>
+    <string name="quick8_summary">下拉一次時顯示 8 個圖塊，而非 6 個</string>
     <string name="cat_grid">格線</string>
     <string name="cols_title">快速面板欄數</string>
     <string name="cols_summary">預設 6</string>

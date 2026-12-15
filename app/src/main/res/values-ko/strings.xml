@@ -4,6 +4,9 @@
     <string name="title_anim">퀵패널 애니메이션</string>
     <string name="inactive_title">모듈이 꺼져 있어요</string>
     <string name="inactive_summary">LSPosed에서 QS Grid를 켜고 SystemUI를 다시 시작해 주세요. 그 전에는 설정이 SystemUI에 전달되지 않아요.</string>
+    <string name="cat_quick">빠른 설정</string>
+    <string name="quick8_title">한 번 내렸을 때 타일 8개</string>
+    <string name="quick8_summary">한 번 내렸을 때 타일을 6개 대신 8개 보여줘요</string>
     <string name="cat_grid">격자</string>
     <string name="cols_title">퀵패널 열 수</string>
     <string name="cols_summary">기본값 6</string>

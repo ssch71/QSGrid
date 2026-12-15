@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.preference.EditTextPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
+import androidx.preference.SwitchPreferenceCompat;
 
 import com.google.android.material.color.DynamicColors;
 
@@ -38,6 +39,23 @@ public class SettingsActivity extends AppCompatActivity {
             Preference warn = findPreference("inactive_warning");
             if (warn != null) warn.setVisible(!active);
 
+            // 폰은 애니메이션 + 타일 8개 스위치만, 태블릿은 열 수·폭·Now Bar 등 태블릿 전용 옵션까지
+            boolean tablet = UiPrefs.isTablet();
+            setVisible("cat_quick", !tablet);
+            setVisible("cat_grid", tablet);
+            setVisible("cat_layout", tablet);
+            SwitchPreferenceCompat eight = findPreference("quick_eight");
+            if (eight != null) {
+                eight.setChecked(getPreferenceManager().getSharedPreferences()
+                        .getInt(Prefs.K_QUICK, Prefs.DEF_QUICK) != Prefs.STOCK_QUICK);
+                eight.setOnPreferenceChangeListener((p, v) -> {
+                    getPreferenceManager().getSharedPreferences().edit()
+                            .putInt(Prefs.K_QUICK, (Boolean) v ? Prefs.DEF_QUICK : Prefs.STOCK_QUICK)
+                            .apply();
+                    return true;
+                });
+            }
+
             for (String key : new String[]{Prefs.K_RES, Prefs.K_METHODS}) {
                 EditTextPreference et = findPreference(key);
                 if (et != null) et.setOnBindEditTextListener(UiPrefs::multiline);
@@ -63,6 +81,11 @@ public class SettingsActivity extends AppCompatActivity {
                     return true;
                 });
             }
+        }
+
+        private void setVisible(String key, boolean visible) {
+            Preference p = findPreference(key);
+            if (p != null) p.setVisible(visible);
         }
 
         @Override

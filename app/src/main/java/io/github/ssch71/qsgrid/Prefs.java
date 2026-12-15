@@ -23,6 +23,7 @@ final class Prefs {
 
     static final int DEF_COLS = 6;
     static final int DEF_QUICK = 8;
+    static final int STOCK_QUICK = 6;
 
     /* One UI 9 SystemUI 기준 (QQS 타일 수 / 편집 화면 지정 개수) */
     static final String DEF_RES =
@@ -34,7 +35,10 @@ final class Prefs {
 
     private Prefs() {}
 
-    /** "name=value" 줄 파싱. {cols}/{quick} 치환. 주석(#)과 빈 줄 무시. */
+    /**
+     * "name=value" 줄 파싱. {cols}/{quick} 치환. 주석(#)과 빈 줄 무시.
+     * quick 이 순정 값(6)이면 {quick} 줄은 건너뛰어 순정 리소스를 그대로 둔다 (폰에서 8개 스위치를 끈 경우).
+     */
     static Map<String, Integer> parse(String text, int cols, int quick) {
         Map<String, Integer> out = new LinkedHashMap<>();
         if (text == null) return out;
@@ -44,6 +48,7 @@ final class Prefs {
             int eq = line.lastIndexOf('=');
             if (eq <= 0) continue;
             String key = line.substring(0, eq).trim();
+            if (quick == STOCK_QUICK && line.contains("{quick}")) continue;
             String val = line.substring(eq + 1).trim()
                     .replace("{cols}", String.valueOf(cols))
                     .replace("{quick}", String.valueOf(quick));

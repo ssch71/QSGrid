@@ -4,6 +4,9 @@
     <string name="title_anim">クイックパネルのアニメーション</string>
     <string name="inactive_title">モジュールが有効になっていません</string>
     <string name="inactive_summary">LSPosed で QS Grid を有効にして、SystemUI を再起動してください。それまで設定は SystemUI に届きません。</string>
+    <string name="cat_quick">クイック設定</string>
+    <string name="quick8_title">1回目のスワイプでタイルを8個表示</string>
+    <string name="quick8_summary">1回下にスワイプしたとき、タイルを6個ではなく8個表示します</string>
     <string name="cat_grid">グリッド</string>
     <string name="cols_title">クイックパネルの列数</string>
     <string name="cols_summary">既定値 6</string>
