@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">QS Grid</string>
+    <string name="xposed_description">Restores a 6-column quick panel on One UI tablets and shows 8 tiles on the first pull-down</string>
+    <string name="title_anim">Quick panel animation</string>
+    <string name="inactive_title">Module isn\'t active</string>
+    <string name="inactive_summary">Turn on QS Grid in LSPosed, then restart SystemUI. Until then, settings don\'t reach SystemUI.</string>
+    <string name="cat_grid">Grid</string>
+    <string name="cols_title">Quick panel columns</string>
+    <string name="cols_summary">Default 6</string>
+    <string name="quick_title">Tiles on first pull-down</string>
+    <string name="quick_summary">Tiles shown when you pull down once. Default 8</string>
+    <string name="cat_layout">Layout</string>
+    <string name="wide_title">Match notification panel width</string>
+    <string name="wide_summary">Make the quick panel as wide as the notification panel</string>
+    <string name="repack_title">Rearrange existing tiles</string>
+    <string name="repack_summary">Fit the old 4-column layout to the current column count</string>
+    <string name="nowbar_title">Now Bar on the left in portrait</string>
+    <string name="nowbar_summary">When the tablet is upright, open the Now Bar card at the left edge instead of the center</string>
+    <string name="cat_anim">Animation</string>
+    <string name="anim_entry_title">Quick panel animation</string>
+    <string name="cat_advanced">Advanced</string>
+    <string name="res_title">Integer resource overrides</string>
+    <string name="res_summary">One name=value per line. You can use {cols} and {quick}. Applies after SystemUI restarts.</string>
+    <string name="methods_title">Method overrides</string>
+    <string name="methods_summary">One class#method=value per line. Applies after SystemUI restarts.</string>
+    <string name="debug_title">Debug logging</string>
+    <string name="debug_summary">Write candidate resource names to logcat (adb logcat -s QSGrid)</string>
+    <string name="restart_title">Restart SystemUI</string>
+    <string name="restart_summary">Needs root</string>
+    <string name="restart_failed">Couldn\'t restart: %1$s</string>
+    <string name="live_note">Changes are saved and applied as you make them. Only the overrides under Advanced need a SystemUI restart.</string>
+    <string name="preset_title">Preset</string>
+    <string name="custom_hint">Choose Custom to adjust each part of the animation.</string>
+    <string name="seg_open">Pull down (opening)</string>
+    <string name="seg_close">Push up (closing)</string>
+    <string name="seg_trans">Expand to the full quick panel</string>
+    <string name="scale_title" formatted="false">Length (%)</string>
+    <string name="curve_title">Curve</string>
+    <string name="bezier_title">Bézier points</string>
+    <string name="bezier_hint">x1, y1, x2, y2 (for example 0.4, 0, 0.2, 1)</string>
+    <string name="bezier_invalid">That curve isn\'t valid. Use four numbers, like 0.4, 0, 0.2, 1</string>
+    <string name="cat_spring">Popover bounce (experimental)</string>
+    <string name="spring_title">Bounce when opening</string>
+    <string name="spring_summary">The popover grows slightly and bounces at the end</string>
+    <string name="stiff_title">Stiffness</string>
+    <string name="damp_title" formatted="false">Damping (%)</string>
+    <string name="minscale_title" formatted="false">Starting size (%)</string>
+    <string name="drop_title">Drop distance (dp)</string>
+    <string name="spring_note" formatted="false">Lower damping bounces more. At 100% it doesn\'t bounce.</string>
+    <string name="anim_note">Changes apply the next time you open the quick panel.</string>
+    <string-array name="preset_labels">
+        <item>Default</item>
+        <item>Classic</item>
+        <item>Fast</item>
+        <item>Smooth</item>
+        <item>Custom</item>
+    </string-array>
+    <string-array name="preset_descs">
+        <item>Stock animation, left untouched.</item>
+        <item>Opens and closes on a steady standard curve with no bounce.</item>
+        <item>About 60% of the stock length, on the stock curve.</item>
+        <item>A little longer, easing to a slow stop.</item>
+        <item>Uses the values you set below.</item>
+    </string-array>
+    <string-array name="curve_labels">
+        <item>Keep stock</item>
+        <item>Standard</item>
+        <item>Decelerate</item>
+        <item>Strong decelerate</item>
+        <item>Smooth (ease in and out)</item>
+        <item>Bounce</item>
+        <item>Linear</item>
+        <item>Custom (cubic Bézier)</item>
+    </string-array>
+</resources>

@@ -9,7 +9,6 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
 import android.animation.TimeInterpolator;
 import android.animation.ValueAnimator;
-import android.os.SystemClock;
 import android.view.View;
 
 import java.lang.reflect.Method;
@@ -46,10 +45,7 @@ final class AnimHook {
     private static final int OPEN_OR_CLOSE = 100;
 
     private static ClassLoader cl;
-    private static XSharedPreferences prefs;
-    private static boolean debug;
     private static volatile AnimConfig cfg = AnimConfig.preset(AnimConfig.STOCK);
-    private static long lastCheck;
     private static boolean startHooked, springHooked, springActive;
 
     private static final ThreadLocal<int[]> transDepth = ThreadLocal.withInitial(() -> new int[1]);
@@ -65,36 +61,33 @@ final class AnimHook {
         android.util.Log.i("QSGrid", s);
     }
 
-    static void init(ClassLoader loader, XSharedPreferences p, boolean dbg) {
+    static void setClassLoader(ClassLoader loader) {
         cl = loader;
-        prefs = p;
-        debug = dbg;
-        cfg = AnimConfig.load(p);
-        log("anim: " + cfg);
+    }
+
+    static void install() {
         hookFling();
         hookTransitionBlur();
         ensureLazyHooks();
     }
 
-    /** 설정 파일이 바뀌었으면 다시 읽는다 (SystemUI 재시작 없이 적용). 300ms 에 한 번만 확인. */
+    /** Hook 이 설정을 (다시) 읽을 때마다 불림 */
+    static void onPrefs(XSharedPreferences p) {
+        cfg = AnimConfig.load(p);
+        log("anim: " + cfg);
+        if (cl != null) ensureLazyHooks();
+    }
+
     private static void refresh() {
-        long now = SystemClock.uptimeMillis();
-        if (now - lastCheck < 300) return;
-        lastCheck = now;
-        try {
-            if (prefs != null && prefs.hasFileChanged()) {
-                prefs.reload();
-                cfg = AnimConfig.load(prefs);
-                log("anim reloaded: " + cfg);
-                ensureLazyHooks();
-            }
-        } catch (Throwable t) {
-            if (debug) log("anim reload failed: " + t);
-        }
+        Hook.poll();
+    }
+
+    private static boolean debug() {
+        return Hook.debug;
     }
 
     /** 필요할 때만 거는 훅 (기본 프리셋이면 안 건다) */
-    private static void ensureLazyHooks() {
+    private static synchronized void ensureLazyHooks() {
         AnimConfig c = cfg;
         if (!startHooked && !c.seg(AnimConfig.TRANS).isStock()) hookAnimatorStart();
         if (!springHooked && c.spring) hookSpring();
@@ -120,7 +113,7 @@ final class AnimHook {
                     if (cfg.seg(seg).isStock()) return;
                     tag(a, seg);
                 } catch (Throwable t) {
-                    if (debug) log("fling hook: " + t);
+                    if (debug()) log("fling hook: " + t);
                 }
             }
         };
@@ -154,7 +147,7 @@ final class AnimHook {
                 first = n + "#" + e.getMethodName();
             }
         }
-        if (debug) log("anim fling from other caller, skipped: " + first);
+        if (debug()) log("anim fling from other caller, skipped: " + first);
         return -1;
     }
 
@@ -187,7 +180,7 @@ final class AnimHook {
         TimeInterpolator ip = s.interpolator();
         if (ip != null && !(a instanceof AnimatorSet && before < 0)) a.setInterpolator(ip);
         touched.put(a, a.getDuration());
-        if (debug) {
+        if (debug()) {
             log("anim " + AnimConfig.SEG_KEYS[seg] + ": " + before + "ms -> " + a.getDuration() + "ms " + s);
         }
     }
@@ -226,7 +219,7 @@ final class AnimHook {
                 try {
                     adjust((Animator) param.thisObject, AnimConfig.TRANS, true);
                 } catch (Throwable t) {
-                    if (debug) log("anim start hook: " + t);
+                    if (debug()) log("anim start hook: " + t);
                 }
             }
         };
@@ -267,7 +260,7 @@ final class AnimHook {
                         springActive = true;
                         spring.update(panel, anchor, pop, e);
                     } catch (Throwable t) {
-                        if (debug) log("popover anim: " + t);
+                        if (debug()) log("popover anim: " + t);
                     }
                 }
             });

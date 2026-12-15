@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="xposed_description">One UI タブレットのクイックパネルを6列に戻し、1回目のスワイプでタイルを8個表示します</string>
+    <string name="title_anim">クイックパネルのアニメーション</string>
+    <string name="inactive_title">モジュールが有効になっていません</string>
+    <string name="inactive_summary">LSPosed で QS Grid を有効にして、SystemUI を再起動してください。それまで設定は SystemUI に届きません。</string>
+    <string name="cat_grid">グリッド</string>
+    <string name="cols_title">クイックパネルの列数</string>
+    <string name="cols_summary">既定値 6</string>
+    <string name="quick_title">1回目のスワイプのタイル数</string>
+    <string name="quick_summary">1回下にスワイプしたときに表示されるタイル数。既定値 8</string>
+    <string name="cat_layout">レイアウト</string>
+    <string name="wide_title">通知パネルの幅に合わせる</string>
+    <string name="wide_summary">クイックパネルを通知パネルと同じ幅にします</string>
+    <string name="repack_title">既存のタイルを自動で並べ替え</string>
+    <string name="repack_summary">以前の4列の配置を現在の列数に合わせて並べ直します</string>
+    <string name="nowbar_title">縦向きで Now Bar を左寄せ</string>
+    <string name="nowbar_summary">タブレットを縦向きにしたとき、Now Bar のカードを中央ではなく左端に開きます</string>
+    <string name="cat_anim">アニメーション</string>
+    <string name="anim_entry_title">クイックパネルのアニメーション</string>
+    <string name="cat_advanced">詳細設定</string>
+    <string name="res_title">integer リソースの上書き</string>
+    <string name="res_summary">1行に 名前=値。{cols} と {quick} が使えます。SystemUI の再起動後に反映されます。</string>
+    <string name="methods_title">メソッドの戻り値の上書き</string>
+    <string name="methods_summary">1行に クラス#メソッド=値。SystemUI の再起動後に反映されます。</string>
+    <string name="debug_title">デバッグログ</string>
+    <string name="debug_summary">候補のリソース名を logcat に出力します (adb logcat -s QSGrid)</string>
+    <string name="restart_title">SystemUI を再起動</string>
+    <string name="restart_summary">root 権限が必要です</string>
+    <string name="restart_failed">再起動できませんでした: %1$s</string>
+    <string name="live_note">変更はすぐに保存され、反映されます。詳細設定の上書き項目だけは SystemUI の再起動が必要です。</string>
+    <string name="preset_title">プリセット</string>
+    <string name="custom_hint">カスタムを選ぶと各部分を調整できます。</string>
+    <string name="seg_open">展開 (下にスワイプ)</string>
+    <string name="seg_close">折りたたみ (上にスワイプ)</string>
+    <string name="seg_trans">拡張の切り替え (簡易表示 ↔ クイックパネル全体)</string>
+    <string name="scale_title" formatted="false">長さ (%)</string>
+    <string name="curve_title">カーブ</string>
+    <string name="bezier_title">ベジェの値</string>
+    <string name="bezier_hint">x1, y1, x2, y2 (例: 0.4, 0, 0.2, 1)</string>
+    <string name="bezier_invalid">ベジェの値が正しくありません。例: 0.4, 0, 0.2, 1</string>
+    <string name="cat_spring">ポップオーバーのバウンス (試験運用)</string>
+    <string name="spring_title">開くときにバウンス</string>
+    <string name="spring_summary">ポップオーバーが少し大きくなり、最後に跳ねます</string>
+    <string name="stiff_title">強さ</string>
+    <string name="damp_title" formatted="false">減衰 (%)</string>
+    <string name="minscale_title" formatted="false">開始サイズ (%)</string>
+    <string name="drop_title">落下距離 (dp)</string>
+    <string name="spring_note" formatted="false">減衰が低いほど大きく跳ねます。100% では跳ねません。</string>
+    <string name="anim_note">次にクイックパネルを開いたときから反映されます。</string>
+    <string-array name="preset_labels">
+        <item>標準</item>
+        <item>クラシック</item>
+        <item>高速</item>
+        <item>なめらか</item>
+        <item>カスタム</item>
+    </string-array>
+    <string-array name="preset_descs">
+        <item>純正のまま。アニメーションには手を加えません。</item>
+        <item>跳ね返りのない一定の標準カーブで開閉します。</item>
+        <item>長さを約60%に短縮します。カーブは純正のままです。</item>
+        <item>少し長めにして、最後にゆっくり止まるカーブを使います。</item>
+        <item>下で調整した値をそのまま適用します。</item>
+    </string-array>
+    <string-array name="curve_labels">
+        <item>純正のまま</item>
+        <item>標準</item>
+        <item>減速</item>
+        <item>強い減速</item>
+        <item>なめらか (加速してから減速)</item>
+        <item>バウンス</item>
+        <item>一定速度</item>
+        <item>カスタム (ベジェ曲線)</item>
+    </string-array>
+</resources>

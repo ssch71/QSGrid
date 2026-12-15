@@ -19,21 +19,9 @@ final class AnimConfig {
     static final String CUSTOM = "custom";
 
     static final String[] PRESETS = {STOCK, CLASSIC, FAST, SMOOTH, CUSTOM};
-    static final String[] PRESET_LABELS = {"기본", "클래식", "빠름", "부드러움", "커스텀"};
-    static final String[] PRESET_DESC = {
-            "순정 그대로. 애니메이션을 건드리지 않아요.",
-            "튕김 없이 일정한 표준 곡선으로 열고 닫아요.",
-            "길이를 약 60%로 줄여요. 곡선은 순정 그대로예요.",
-            "조금 더 길게, 끝에서 천천히 멈추는 곡선을 써요.",
-            "아래 세부 조절 값을 그대로 적용해요.",
-    };
-
     static final String C_STOCK = "stock";
     static final String C_BEZIER = "bezier";
     static final String[] CURVES = {C_STOCK, "standard", "decel", "strong", "smooth", "bounce", "linear", C_BEZIER};
-    static final String[] CURVE_LABELS = {
-            "순정 유지", "표준", "감속", "강한 감속", "부드럽게 (가속 후 감속)", "튕김", "일정한 속도", "직접 입력 (베지어)"
-    };
     private static final float[][] CURVE_POINTS = {
             null,
             {0.4f, 0f, 0.2f, 1f},
@@ -52,6 +40,7 @@ final class AnimConfig {
 
     /* 키 */
     static final String K_PRESET = "anim_preset";
+    static final String K_SEEDED = "anim_custom_seeded";
     static final String K_SPRING = Prefs.K_ANIM;   // 예전 "팝오버 애니메이션 강화" 체크박스 키 그대로 사용
     static final String K_STIFF = "anim_spring_stiffness";
     static final String K_DAMP = "anim_spring_damping";

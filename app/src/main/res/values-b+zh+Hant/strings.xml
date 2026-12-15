@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="xposed_description">恢復 One UI 平板快速面板的 6 欄配置，第一次下拉顯示 8 個圖塊</string>
+    <string name="title_anim">快速面板動畫</string>
+    <string name="inactive_title">模組未啟用</string>
+    <string name="inactive_summary">請在 LSPosed 中啟用 QS Grid，然後重新啟動 SystemUI。在此之前，設定不會傳遞到 SystemUI。</string>
+    <string name="cat_grid">格線</string>
+    <string name="cols_title">快速面板欄數</string>
+    <string name="cols_summary">預設 6</string>
+    <string name="quick_title">第一次下拉顯示的圖塊數</string>
+    <string name="quick_summary">下拉一次時顯示的圖塊數。預設 8</string>
+    <string name="cat_layout">版面配置</string>
+    <string name="wide_title">與通知面板同寬</string>
+    <string name="wide_summary">讓快速面板與通知面板一樣寬</string>
+    <string name="repack_title">自動重新排列現有圖塊</string>
+    <string name="repack_summary">將原本的 4 欄配置重新排列為目前的欄數</string>
+    <string name="nowbar_title">直向時 Now Bar 靠左</string>
+    <string name="nowbar_summary">平板直向拿持時，在左側而非中間開啟 Now Bar 卡片</string>
+    <string name="cat_anim">動畫</string>
+    <string name="anim_entry_title">快速面板動畫</string>
+    <string name="cat_advanced">進階</string>
+    <string name="res_title">覆寫 integer 資源</string>
+    <string name="res_summary">每行一個 名稱=值。可使用 {cols} 和 {quick}。重新啟動 SystemUI 後生效。</string>
+    <string name="methods_title">覆寫方法傳回值</string>
+    <string name="methods_summary">每行一個 類別#方法=值。重新啟動 SystemUI 後生效。</string>
+    <string name="debug_title">偵錯記錄</string>
+    <string name="debug_summary">將候選資源名稱寫入 logcat (adb logcat -s QSGrid)</string>
+    <string name="restart_title">重新啟動 SystemUI</string>
+    <string name="restart_summary">需要 root 權限</string>
+    <string name="restart_failed">無法重新啟動：%1$s</string>
+    <string name="live_note">變更會立即儲存並套用。只有「進階」中的覆寫項目需要重新啟動 SystemUI。</string>
+    <string name="preset_title">預設集</string>
+    <string name="custom_hint">選擇「自訂」後可分別調整各部分。</string>
+    <string name="seg_open">展開 (下拉時)</string>
+    <string name="seg_close">收合 (上滑時)</string>
+    <string name="seg_trans">擴展切換 (精簡檢視 ↔ 完整快速面板)</string>
+    <string name="scale_title" formatted="false">時長 (%)</string>
+    <string name="curve_title">曲線</string>
+    <string name="bezier_title">貝茲數值</string>
+    <string name="bezier_hint">x1, y1, x2, y2 (例如 0.4, 0, 0.2, 1)</string>
+    <string name="bezier_invalid">貝茲數值無效。例如 0.4, 0, 0.2, 1</string>
+    <string name="cat_spring">彈出面板回彈 (實驗性)</string>
+    <string name="spring_title">展開時回彈</string>
+    <string name="spring_summary">彈出面板會稍微放大，並在結束時回彈</string>
+    <string name="stiff_title">強度</string>
+    <string name="damp_title" formatted="false">阻尼 (%)</string>
+    <string name="minscale_title" formatted="false">起始大小 (%)</string>
+    <string name="drop_title">下落距離 (dp)</string>
+    <string name="spring_note" formatted="false">阻尼越低，回彈越明顯。100% 時不回彈。</string>
+    <string name="anim_note">下次開啟快速面板時生效。</string>
+    <string-array name="preset_labels">
+        <item>預設</item>
+        <item>經典</item>
+        <item>快速</item>
+        <item>流暢</item>
+        <item>自訂</item>
+    </string-array>
+    <string-array name="preset_descs">
+        <item>維持原樣，不更動動畫。</item>
+        <item>以無回彈的標準曲線平穩地展開與收合。</item>
+        <item>將時長縮短到約 60%，曲線維持原樣。</item>
+        <item>時長稍長，並使用結尾緩慢停下的曲線。</item>
+        <item>直接套用下方調整的數值。</item>
+    </string-array>
+    <string-array name="curve_labels">
+        <item>維持原樣</item>
+        <item>標準</item>
+        <item>減速</item>
+        <item>強減速</item>
+        <item>平滑 (先加速後減速)</item>
+        <item>回彈</item>
+        <item>等速</item>
+        <item>自訂 (貝茲曲線)</item>
+    </string-array>
+</resources>

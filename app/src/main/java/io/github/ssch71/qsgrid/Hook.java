@@ -51,12 +51,17 @@ public class Hook implements IXposedHookLoadPackage {
             "column", "tile", "row", "qs", "quick", "panel", "grid", "span"
     };
 
-    private static int cols = Prefs.DEF_COLS;
-    private static int quick = Prefs.DEF_QUICK;
-    private static boolean debug;
-    private static boolean wide = true;
-    private static boolean repack = true;
+    private static volatile int cols = Prefs.DEF_COLS;
+    private static volatile int quick = Prefs.DEF_QUICK;
+    static volatile boolean debug;
+    private static volatile boolean wide = true;
+    private static volatile boolean repack = true;
+    static volatile boolean nowBarLeft = true;
     private static XSharedPreferences sharedPrefs;
+    private static long lastPoll;
+    /* LSPosed 의 XSharedPreferences 는 변경 리스너를 지원한다. 약한 참조라 강하게 잡아 둠. */
+    private static final android.content.SharedPreferences.OnSharedPreferenceChangeListener prefsListener =
+            (sp, key) -> reloadIfChanged();
 
     /* 퀵패널 폭 dimen -> 알림창 폭 dimen */
     private static final Map<String, String> DIMEN_ALIAS = new HashMap<>();
@@ -64,7 +69,7 @@ public class Hook implements IXposedHookLoadPackage {
         DIMEN_ALIAS.put("qs_panel_width_tablet", "qs_panel_width_tablet_noti");
     }
     private static final Map<Integer, Integer> dimenCache = new HashMap<>();
-    private static Map<String, Integer> resOverrides = Collections.emptyMap();
+    private static volatile Map<String, Integer> resOverrides = Collections.emptyMap();
     private static Map<String, Integer> methodOverrides = Collections.emptyMap();
 
     /* id -> override (null = 대상 아님) */
@@ -81,6 +86,37 @@ public class Hook implements IXposedHookLoadPackage {
         p.reload();
         sharedPrefs = p;
         if (!p.getFile().canRead()) log("prefs not readable, using defaults");
+        applyPrefs(p);
+    }
+
+    /** 설정 파일이 바뀌었으면 다시 읽어 바로 반영 (SystemUI 재시작 없이). */
+    static synchronized void reloadIfChanged() {
+        XSharedPreferences p = sharedPrefs;
+        if (p == null) return;
+        try {
+            if (!p.hasFileChanged()) return;
+            p.reload();
+            applyPrefs(p);
+            synchronized (idCache) {
+                idCache.clear();
+            }
+            synchronized (dimenCache) {
+                dimenCache.clear();
+            }
+        } catch (Throwable t) {
+            log("prefs reload failed: " + t);
+        }
+    }
+
+    /** 훅 안에서 부르는 폴링 (리스너가 없는 환경 대비). 300ms 에 한 번만 파일을 확인. */
+    static void poll() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastPoll < 300) return;
+        lastPoll = now;
+        reloadIfChanged();
+    }
+
+    private static void applyPrefs(XSharedPreferences p) {
         cols = clamp(p.getInt(Prefs.K_COLS, Prefs.DEF_COLS), 2, 10);
         quick = clamp(p.getInt(Prefs.K_QUICK, Prefs.DEF_QUICK), 1, 16);
         debug = p.getBoolean(Prefs.K_DEBUG, false);
@@ -88,7 +124,10 @@ public class Hook implements IXposedHookLoadPackage {
         repack = p.getBoolean(Prefs.K_REPACK, true);
         resOverrides = Prefs.parse(p.getString(Prefs.K_RES, Prefs.DEF_RES), cols, quick);
         methodOverrides = Prefs.parse(p.getString(Prefs.K_METHODS, Prefs.DEF_METHODS), cols, quick);
-        log("cols=" + cols + " quick=" + quick + " wide=" + wide + " res=" + resOverrides + " methods=" + methodOverrides);
+        nowBarLeft = p.getBoolean(Prefs.K_NOWBAR_LEFT, true);
+        AnimHook.onPrefs(p);
+        log("cols=" + cols + " quick=" + quick + " wide=" + wide + " repack=" + repack + " nowBarLeft=" + nowBarLeft
+                + " res=" + resOverrides + " methods=" + methodOverrides);
     }
 
     private static int clamp(int v, int lo, int hi) {
@@ -98,24 +137,31 @@ public class Hook implements IXposedHookLoadPackage {
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
         if (!SYSUI.equals(lpparam.packageName) || !lpparam.isFirstApplication) return;
+        AnimHook.setClassLoader(lpparam.classLoader);
         loadPrefs();
+        try {
+            sharedPrefs.registerOnSharedPreferenceChangeListener(prefsListener);
+            log("prefs change listener ok");
+        } catch (Throwable t) {
+            log("prefs change listener unavailable, polling instead: " + t);
+        }
         hookGetInteger();
         if (!isTablet()) {
             log("not a tablet (sw < 600dp), grid/width hooks skipped");
         } else {
-            if (wide) hookPanelWidth();
+            // 설정을 바로 반영하려고 훅은 항상 걸고, 값은 훅 안에서 확인
+            hookPanelWidth();
             hookGridColumns(lpparam.classLoader);
-            if (repack && cols != STOCK_COLUMNS) hookRepack(lpparam.classLoader);
-            if (cols > STOCK_COLUMNS) {
-                hookResizeLimits(lpparam.classLoader);
-                hookMediaResizeHandle(lpparam.classLoader);
-                hookMediaCollapse(lpparam.classLoader);
-                hookEmptyMediaLayout(lpparam.classLoader);
-            }
+            hookRepack(lpparam.classLoader);
+            hookResizeLimits(lpparam.classLoader);
+            hookMediaResizeHandle(lpparam.classLoader);
+            hookMediaCollapse(lpparam.classLoader);
+            hookEmptyMediaLayout(lpparam.classLoader);
             hookWideLabel(lpparam.classLoader);
+            NowBarHook.install(lpparam.classLoader);
         }
-        if (quick != STOCK_QUICK) hookTopCustomizer(lpparam.classLoader);
-        AnimHook.init(lpparam.classLoader, sharedPrefs, debug);
+        hookTopCustomizer(lpparam.classLoader);
+        AnimHook.install();
         hookMethods(lpparam.classLoader);
     }
 
@@ -131,6 +177,7 @@ public class Hook implements IXposedHookLoadPackage {
                 XposedBridge.hookMethod(m, new XC_MethodHook() {
                     @Override
                     protected void beforeHookedMethod(MethodHookParam param) {
+                        poll();
                         long packed = (long) param.args[1];
                         int c = (int) (packed >> 32);
                         if (c != STOCK_COLUMNS || c == cols) return;
@@ -176,6 +223,7 @@ public class Hook implements IXposedHookLoadPackage {
                 XposedBridge.hookMethod(m, new XC_MethodHook() {
                     @Override
                     protected void beforeHookedMethod(MethodHookParam param) {
+                        if (!repack || cols == STOCK_COLUMNS) return;
                         try {
                             Map<String, int[]> orig = new HashMap<>();
                             for (Object t : (List<?>) param.args[0]) {
@@ -193,6 +241,7 @@ public class Hook implements IXposedHookLoadPackage {
                     @Override
                     @SuppressWarnings("unchecked")
                     protected void afterHookedMethod(MethodHookParam param) {
+                        if (!repack || cols == STOCK_COLUMNS) return;
                         try {
                             Object type = param.args[1];
                             if (type == null || !"PORTRAIT".equals(type.toString())) return;
@@ -224,6 +273,7 @@ public class Hook implements IXposedHookLoadPackage {
         XC_MethodHook constraints = new XC_MethodHook() {
             @Override
             protected void afterHookedMethod(MethodHookParam param) {
+                if (cols <= STOCK_COLUMNS) return;
                 Object c = param.getResult();
                 if (c == null) return;
                 long max = XposedHelpers.getLongField(c, "max");
@@ -234,6 +284,7 @@ public class Hook implements IXposedHookLoadPackage {
         XC_MethodHook validate = new XC_MethodHook() {
             @Override
             protected void afterHookedMethod(MethodHookParam param) {
+                if (cols <= STOCK_COLUMNS) return;
                 long r = (long) param.getResult();
                 int rw = (int) (r >> 32);
                 int req = (int) (((long) param.args[0]) >> 32);
@@ -280,6 +331,7 @@ public class Hook implements IXposedHookLoadPackage {
             XposedBridge.hookMethod(lambda.getDeclaredMethod("invoke"), new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
+                    if (cols <= STOCK_COLUMNS) return;
                     try {
                         if (XposedHelpers.getIntField(param.thisObject, "$r8$classId") != 1) return;
                         Object info = XposedHelpers.getObjectField(param.thisObject, "f$0");
@@ -315,6 +367,7 @@ public class Hook implements IXposedHookLoadPackage {
             XposedBridge.hookAllMethods(effect, "invokeSuspend", new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
+                    if (cols <= STOCK_COLUMNS) return;
                     try {
                         Object scope = XposedHelpers.getObjectField(param.thisObject, "$this_MediaPlayer");
                         if (XposedHelpers.getBooleanField(scope, "isShadow")) return;
@@ -338,6 +391,7 @@ public class Hook implements IXposedHookLoadPackage {
         XC_MethodHook h = new XC_MethodHook() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
+                if (cols <= STOCK_COLUMNS) return;
                 try {
                     Object scope = param.args[0];
                     long span = XposedHelpers.getLongField(scope, "spanSize");
@@ -385,6 +439,7 @@ public class Hook implements IXposedHookLoadPackage {
                     int.class, int.class, int.class, int.class, new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
+                    if (quick == STOCK_QUICK) return;
                     if (!param.thisObject.getClass().getName().endsWith("TopTileCustomizer")) return;
                     int rows = (int) param.args[0], c = (int) param.args[1];
                     if (rows * c != STOCK_QUICK) return;          // 1x6 (세로/팝오버), 2x3 (가로)
@@ -524,6 +579,7 @@ public class Hook implements IXposedHookLoadPackage {
         XposedHelpers.findAndHookMethod(Resources.class, "getDimensionPixelSize", int.class, new XC_MethodHook() {
             @Override
             protected void afterHookedMethod(MethodHookParam param) {
+                if (!wide) return;
                 Resources res = (Resources) param.thisObject;
                 int target = dimenTarget(res, (int) param.args[0]);
                 if (target == 0) return;

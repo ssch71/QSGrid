@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <Preference
+        android:key="inactive_warning"
+        android:title="@string/inactive_title"
+        android:summary="@string/inactive_summary"
+        android:selectable="false"
+        app:isPreferenceVisible="false"
+        app:iconSpaceReserved="false" />
+
+    <PreferenceCategory
+        android:title="@string/cat_grid"
+        app:iconSpaceReserved="false">
+        <SeekBarPreference
+            android:key="cols"
+            android:title="@string/cols_title"
+            android:summary="@string/cols_summary"
+            android:defaultValue="6"
+            android:max="10"
+            app:min="2"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false" />
+        <SeekBarPreference
+            android:key="quick_tiles"
+            android:title="@string/quick_title"
+            android:summary="@string/quick_summary"
+            android:defaultValue="8"
+            android:max="16"
+            app:min="1"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/cat_layout"
+        app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            android:key="wide_panel"
+            android:title="@string/wide_title"
+            android:summary="@string/wide_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="repack"
+            android:title="@string/repack_title"
+            android:summary="@string/repack_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="nowbar_left_portrait"
+            android:title="@string/nowbar_title"
+            android:summary="@string/nowbar_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/cat_anim"
+        app:iconSpaceReserved="false">
+        <Preference
+            android:key="anim_screen"
+            android:title="@string/anim_entry_title"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/cat_advanced"
+        app:iconSpaceReserved="false">
+        <EditTextPreference
+            android:key="res_overrides_v2"
+            android:title="@string/res_title"
+            android:summary="@string/res_summary"
+            android:dialogTitle="@string/res_title"
+            android:dialogMessage="@string/res_summary"
+            app:iconSpaceReserved="false" />
+        <EditTextPreference
+            android:key="method_overrides_v2"
+            android:title="@string/methods_title"
+            android:summary="@string/methods_summary"
+            android:dialogTitle="@string/methods_title"
+            android:dialogMessage="@string/methods_summary"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="debug"
+            android:title="@string/debug_title"
+            android:summary="@string/debug_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="restart_systemui"
+            android:title="@string/restart_title"
+            android:summary="@string/restart_summary"
+            android:persistent="false"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <Preference
+        android:key="live_note"
+        android:summary="@string/live_note"
+        android:selectable="false"
+        app:iconSpaceReserved="false" />
+</PreferenceScreen>

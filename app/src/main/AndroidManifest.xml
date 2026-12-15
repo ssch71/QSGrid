@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:label="QS Grid"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.QSGrid"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round">
         <activity android:name=".SettingsActivity" android:exported="true">
@@ -13,9 +14,10 @@
         <activity
             android:name=".AnimSettingsActivity"
             android:exported="false"
-            android:label="퀵패널 애니메이션" />
+            android:label="@string/title_anim"
+            android:parentActivityName=".SettingsActivity" />
         <meta-data android:name="xposedmodule" android:value="true" />
-        <meta-data android:name="xposeddescription" android:value="One UI 태블릿 퀵패널 6열 + 함께보기 첫 화면 타일 8개" />
+        <meta-data android:name="xposeddescription" android:value="@string/xposed_description" />
         <meta-data android:name="xposedminversion" android:value="93" />
         <meta-data android:name="xposedsharedprefs" android:value="true" />
         <meta-data android:name="xposedscope" android:resource="@array/xposed_scope" />

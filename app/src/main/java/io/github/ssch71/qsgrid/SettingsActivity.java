@@ -4,156 +4,75 @@
  */
 package io.github.ssch71.qsgrid;
 
-import android.app.Activity;
-import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
-import android.graphics.Typeface;
 import android.os.Bundle;
-import android.text.InputType;
-import android.view.Gravity;
-import android.widget.Button;
-import android.widget.CheckBox;
-import android.widget.EditText;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
 import android.widget.Toast;
 
-public class SettingsActivity extends Activity {
-    private SharedPreferences prefs;
-    private boolean moduleActive = true;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.preference.EditTextPreference;
+import androidx.preference.Preference;
+import androidx.preference.PreferenceFragmentCompat;
 
-    @SuppressWarnings("deprecation")
-    private SharedPreferences openPrefs() {
-        try {
-            return getSharedPreferences(Prefs.FILE, Context.MODE_WORLD_READABLE);
-        } catch (SecurityException e) {
-            moduleActive = false;
-            return getSharedPreferences(Prefs.FILE, Context.MODE_PRIVATE);
-        }
-    }
+import com.google.android.material.color.DynamicColors;
+
+/** 메인 설정. 값은 바꾸는 즉시 저장되고 SystemUI 쪽 훅이 바로 다시 읽는다. */
+public class SettingsActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        DynamicColors.applyToActivityIfAvailable(this);
         super.onCreate(savedInstanceState);
-        prefs = openPrefs();
-        int pad = dp(16);
-
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, pad, pad, pad);
-
-        if (!moduleActive) {
-            root.addView(text("⚠ LSPosed에서 모듈이 활성화되지 않았어. 설정이 SystemUI에 전달되지 않아.", true));
+        if (savedInstanceState == null) {
+            getSupportFragmentManager().beginTransaction()
+                    .replace(android.R.id.content, new MainFragment())
+                    .commit();
         }
+    }
 
-        root.addView(text("퀵패널 열 수 (기본 6)", true));
-        EditText cols = number(prefs.getInt(Prefs.K_COLS, Prefs.DEF_COLS));
-        root.addView(cols);
+    public static class MainFragment extends PreferenceFragmentCompat {
+        @Override
+        public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
+            boolean active = UiPrefs.setup(getPreferenceManager(), requireContext());
+            setPreferencesFromResource(R.xml.prefs_main, rootKey);
 
-        root.addView(text("함께 보기 — 한 번 내렸을 때 타일 수 (기본 8)", true));
-        EditText quick = number(prefs.getInt(Prefs.K_QUICK, Prefs.DEF_QUICK));
-        root.addView(quick);
+            Preference warn = findPreference("inactive_warning");
+            if (warn != null) warn.setVisible(!active);
 
-        root.addView(text("integer 리소스 덮어쓰기 (이름=값, {cols} {quick} 사용 가능)", true));
-        EditText res = multi(prefs.getString(Prefs.K_RES, Prefs.DEF_RES));
-        root.addView(res);
-
-        root.addView(text("int 반환 메서드 덮어쓰기 (클래스#메서드=값)", true));
-        EditText methods = multi(prefs.getString(Prefs.K_METHODS, Prefs.DEF_METHODS));
-        root.addView(methods);
-
-        CheckBox wide = new CheckBox(this);
-        wide.setText("퀵패널 폭을 알림창 폭과 같게");
-        wide.setChecked(prefs.getBoolean(Prefs.K_WIDE, true));
-        root.addView(wide);
-
-        CheckBox repack = new CheckBox(this);
-        repack.setText("기존 4열 배치를 열 수에 맞게 자동 재배치");
-        repack.setChecked(prefs.getBoolean(Prefs.K_REPACK, true));
-        root.addView(repack);
-
-        root.addView(text("애니메이션", true));
-        Button anim = new Button(this);
-        anim.setText("퀵패널 애니메이션 설정");
-        anim.setOnClickListener(v -> startActivity(new Intent(this, AnimSettingsActivity.class)));
-        root.addView(anim);
-
-        CheckBox debug = new CheckBox(this);
-        debug.setText("디버그 로그 (adb logcat -s QSGrid 로 후보 리소스 이름 출력)");
-        debug.setChecked(prefs.getBoolean(Prefs.K_DEBUG, false));
-        root.addView(debug);
-
-        Button save = new Button(this);
-        save.setText("저장");
-        save.setOnClickListener(v -> {
-            prefs.edit()
-                    .putInt(Prefs.K_COLS, parseInt(cols, Prefs.DEF_COLS))
-                    .putInt(Prefs.K_QUICK, parseInt(quick, Prefs.DEF_QUICK))
-                    .putString(Prefs.K_RES, res.getText().toString())
-                    .putString(Prefs.K_METHODS, methods.getText().toString())
-                    .putBoolean(Prefs.K_DEBUG, debug.isChecked())
-                    .putBoolean(Prefs.K_WIDE, wide.isChecked())
-                    .putBoolean(Prefs.K_REPACK, repack.isChecked())
-                    .apply();
-            Toast.makeText(this, "저장됨 — SystemUI 재시작 필요", Toast.LENGTH_SHORT).show();
-        });
-        root.addView(save);
-
-        Button restart = new Button(this);
-        restart.setText("SystemUI 재시작 (루트)");
-        restart.setOnClickListener(v -> {
-            try {
-                Runtime.getRuntime().exec(new String[]{"su", "-c", "killall com.android.systemui"});
-            } catch (Exception e) {
-                Toast.makeText(this, "실패: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            for (String key : new String[]{Prefs.K_RES, Prefs.K_METHODS}) {
+                EditTextPreference et = findPreference(key);
+                if (et != null) et.setOnBindEditTextListener(UiPrefs::multiline);
             }
-        });
-        root.addView(restart);
 
-        ScrollView sv = new ScrollView(this);
-        sv.addView(root);
-        setContentView(sv);
-    }
+            Preference anim = findPreference("anim_screen");
+            if (anim != null) {
+                anim.setOnPreferenceClickListener(p -> {
+                    startActivity(new Intent(requireContext(), AnimSettingsActivity.class));
+                    return true;
+                });
+            }
 
-    private int parseInt(EditText et, int def) {
-        try {
-            return Integer.parseInt(et.getText().toString().trim());
-        } catch (NumberFormatException e) {
-            return def;
+            Preference restart = findPreference("restart_systemui");
+            if (restart != null) {
+                restart.setOnPreferenceClickListener(p -> {
+                    try {
+                        Runtime.getRuntime().exec(new String[]{"su", "-c", "killall com.android.systemui"});
+                    } catch (Exception e) {
+                        Toast.makeText(requireContext(), getString(R.string.restart_failed, e.getMessage()),
+                                Toast.LENGTH_LONG).show();
+                    }
+                    return true;
+                });
+            }
         }
-    }
 
-    private TextView text(String s, boolean bold) {
-        TextView tv = new TextView(this);
-        tv.setText(s);
-        tv.setPadding(0, dp(12), 0, dp(4));
-        if (bold) tv.setTypeface(Typeface.DEFAULT_BOLD);
-        return tv;
-    }
-
-    private EditText number(int v) {
-        EditText et = new EditText(this);
-        et.setInputType(InputType.TYPE_CLASS_NUMBER);
-        et.setText(String.valueOf(v));
-        return et;
-    }
-
-    private EditText multi(String s) {
-        EditText et = new EditText(this);
-        et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        et.setSingleLine(false);
-        et.setMinLines(4);
-        et.setGravity(Gravity.TOP | Gravity.START);
-        et.setTypeface(Typeface.MONOSPACE);
-        et.setTextSize(12);
-        et.setText(s);
-        return et;
-    }
-
-    private int dp(int v) {
-        return Math.round(v * getResources().getDisplayMetrics().density);
+        @Override
+        public void onResume() {
+            super.onResume();
+            Preference anim = findPreference("anim_screen");
+            if (anim != null) {
+                String id = AnimConfig.presetId(getPreferenceManager().getSharedPreferences());
+                anim.setSummary(UiPrefs.presetLabel(requireContext(), id));
+            }
+        }
     }
 }

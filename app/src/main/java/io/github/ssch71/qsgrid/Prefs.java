@@ -19,6 +19,7 @@ final class Prefs {
     static final String K_WIDE = "wide_panel";
     static final String K_REPACK = "repack";
     static final String K_ANIM = "exp_popover_anim";
+    static final String K_NOWBAR_LEFT = "nowbar_left_portrait";
 
     static final int DEF_COLS = 6;
     static final int DEF_QUICK = 8;
