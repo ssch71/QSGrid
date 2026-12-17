@@ -1,6 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string-array name="xposed_scope">
-        <item>com.android.systemui</item>
+    <!-- AnimConfig.PRESETS / CURVES 와 순서가 같아야 함 -->
+    <string-array name="preset_values" translatable="false">
+        <item>stock</item>
+        <item>classic</item>
+        <item>fast</item>
+        <item>smooth</item>
+        <item>custom</item>
+    </string-array>
+    <string-array name="curve_values" translatable="false">
+        <item>stock</item>
+        <item>standard</item>
+        <item>decel</item>
+        <item>strong</item>
+        <item>smooth</item>
+        <item>bounce</item>
+        <item>linear</item>
+        <item>bezier</item>
     </string-array>
 </resources>

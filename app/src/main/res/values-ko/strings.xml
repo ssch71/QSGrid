@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="xposed_description">One UI 태블릿 퀵패널 6열 복원 + 한 번 내렸을 때 타일 8개</string>
+    <string name="title_anim">퀵패널 애니메이션</string>
+    <string name="inactive_title">모듈이 꺼져 있어요</string>
+    <string name="inactive_summary">LSPosed에서 QS Grid를 켜고 SystemUI를 다시 시작해 주세요. 그 전에는 설정이 SystemUI에 전달되지 않아요.</string>
+    <string name="cat_quick">빠른 설정</string>
+    <string name="quick8_title">한 번 내렸을 때 타일 8개</string>
+    <string name="quick8_summary">한 번 내렸을 때 타일을 6개 대신 8개 보여줘요</string>
+    <string name="cat_grid">격자</string>
+    <string name="cols_title">퀵패널 열 수</string>
+    <string name="cols_summary">기본값 6</string>
+    <string name="quick_title">한 번 내렸을 때 타일 수</string>
+    <string name="quick_summary">함께 보기에서 보이는 타일 수. 기본값 8</string>
+    <string name="cat_layout">배치</string>
+    <string name="wide_title">알림창 폭에 맞추기</string>
+    <string name="wide_summary">퀵패널 폭을 알림창 폭과 같게 해요</string>
+    <string name="repack_title">기존 타일 자동 재배치</string>
+    <string name="repack_summary">예전 4열 배치를 지금 열 수에 맞게 다시 배치해요</string>
+    <string name="nowbar_title">세로 화면에서 Now Bar 왼쪽 정렬</string>
+    <string name="nowbar_summary">태블릿을 세로로 들었을 때 Now Bar 카드를 가운데 대신 왼쪽에서 열어요</string>
+    <string name="cat_anim">애니메이션</string>
+    <string name="anim_entry_title">퀵패널 애니메이션</string>
+    <string name="cat_advanced">고급</string>
+    <string name="res_title">integer 리소스 덮어쓰기</string>
+    <string name="res_summary">한 줄에 이름=값. {cols}, {quick} 사용 가능. SystemUI를 다시 시작하면 적용돼요.</string>
+    <string name="methods_title">메서드 반환값 덮어쓰기</string>
+    <string name="methods_summary">한 줄에 클래스#메서드=값. SystemUI를 다시 시작하면 적용돼요.</string>
+    <string name="debug_title">디버그 로그</string>
+    <string name="debug_summary">후보 리소스 이름을 logcat에 남겨요 (adb logcat -s QSGrid)</string>
+    <string name="restart_title">SystemUI 다시 시작</string>
+    <string name="restart_summary">루트 권한이 필요해요</string>
+    <string name="restart_failed">다시 시작하지 못했어요: %1$s</string>
+    <string name="live_note">바꾸는 즉시 저장되고 적용돼요. 고급의 덮어쓰기 항목만 SystemUI를 다시 시작해야 해요.</string>
+    <string name="preset_title">프리셋</string>
+    <string name="custom_hint">커스텀을 고르면 부분별로 조절할 수 있어요.</string>
+    <string name="seg_open">펼치기 (내릴 때)</string>
+    <string name="seg_close">접기 (올릴 때)</string>
+    <string name="seg_trans">확장 전환 (함께 보기 ↔ 전체 퀵패널)</string>
+    <string name="seg_switch">알림 ↔ 퀵패널 전환 (좌우로 밀기)</string>
+    <string name="reset_title">커스텀 값 초기화</string>
+    <string name="reset_summary" formatted="false">모든 값을 순정(길이 100%, 순정 곡선, 튕김 끔)으로 되돌려요</string>
+    <string name="reset_confirm">커스텀 애니메이션 값을 모두 초기화할까요?</string>
+    <string name="reset_ok">초기화</string>
+    <string name="reset_done">커스텀 값을 초기화했어요</string>
+    <string name="scale_title" formatted="false">길이 (%)</string>
+    <string name="curve_title">곡선</string>
+    <string name="bezier_title">베지어 값</string>
+    <string name="bezier_hint">x1, y1, x2, y2 (예: 0.4, 0, 0.2, 1)</string>
+    <string name="bezier_invalid">베지어 값이 올바르지 않아요. 예: 0.4, 0, 0.2, 1</string>
+    <string name="cat_spring">팝오버 튕김 (실험적)</string>
+    <string name="spring_title">펼칠 때 튕기기</string>
+    <string name="spring_summary">팝오버가 살짝 커지며 끝에서 튕겨요</string>
+    <string name="stiff_title">강도</string>
+    <string name="damp_title" formatted="false">감쇠 (%)</string>
+    <string name="minscale_title" formatted="false">시작 크기 (%)</string>
+    <string name="drop_title">내려오는 거리 (dp)</string>
+    <string name="spring_note" formatted="false">감쇠가 낮을수록 더 많이 튕겨요. 100%면 튕기지 않아요.</string>
+    <string name="anim_note">다음에 퀵패널을 내릴 때부터 적용돼요.</string>
+    <string-array name="preset_labels">
+        <item>기본</item>
+        <item>클래식</item>
+        <item>빠름</item>
+        <item>부드러움</item>
+        <item>커스텀</item>
+    </string-array>
+    <string-array name="preset_descs">
+        <item>순정 그대로. 애니메이션을 건드리지 않아요.</item>
+        <item>예전 One UI처럼 일정한 표준 곡선으로, 조금 여유 있게 움직여요.</item>
+        <item>길이를 절반 정도로 줄이고 끝에서 바로 멈춰요. 확실히 빨라요.</item>
+        <item>훨씬 길게, 끝에서 미끄러지듯 천천히 멈춰요.</item>
+        <item>아래에서 조절한 값을 그대로 적용해요.</item>
+    </string-array>
+    <string-array name="curve_labels">
+        <item>순정 유지</item>
+        <item>표준</item>
+        <item>감속</item>
+        <item>강한 감속</item>
+        <item>부드럽게 (가속 후 감속)</item>
+        <item>튕김</item>
+        <item>일정한 속도</item>
+        <item>직접 입력 (베지어)</item>
+    </string-array>
+    <string name="tablet_only_note" formatted="false">아래 설정은 태블릿에서만 작동해요.</string>
+    <string name="phone_hidden_note" formatted="false">열 수, 첫 화면 타일 수, 패널 폭, 재배치, Now Bar 같은 태블릿 전용 설정은 폰에서 숨겨져 있어요.</string>
+    <string name="spring_tablet_note" formatted="false">태블릿에서만 작동해요. 폰에는 팝오버가 없어요.</string>
+    <string name="spring_hidden_note" formatted="false">팝오버 튕김은 태블릿에서만 작동해서 폰에서는 숨겨져 있어요.</string>
+</resources>

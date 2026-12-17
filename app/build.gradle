@@ -2,18 +2,31 @@ plugins { id 'com.android.application' }
 
 android {
     namespace 'io.github.ssch71.qsgrid'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'io.github.ssch71.qsgrid'
         minSdk 31
         targetSdk 35
-        versionCode 10
-        versionName "1.9"
+        versionCode 15
+        versionName "1.14"
+    }
+    // Release signing comes from env vars that CI fills from repository secrets.
+    // Without them (forks, local builds) the release build falls back to the debug key.
+    def ksPath = System.getenv('SIGNING_KEYSTORE')
+    signingConfigs {
+        release {
+            if (ksPath) {
+                storeFile file(ksPath)
+                storePassword System.getenv('SIGNING_STORE_PASSWORD')
+                keyAlias System.getenv('SIGNING_KEY_ALIAS')
+                keyPassword System.getenv('SIGNING_KEY_PASSWORD') ?: System.getenv('SIGNING_STORE_PASSWORD')
+            }
+        }
     }
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.debug
+            signingConfig ksPath ? signingConfigs.release : signingConfigs.debug
         }
     }
     compileOptions {
@@ -23,5 +36,9 @@ android {
 }
 
 dependencies {
-    compileOnly 'de.robv.android.xposed:api:82'
+    compileOnly 'io.github.libxposed:api:101.0.1'
+    implementation 'io.github.libxposed:service:101.0.0'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.preference:preference:1.2.1'
+    implementation 'com.google.android.material:material:1.12.0'
 }

@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="xposed_description">恢复 One UI 平板快捷面板的 6 列布局，首次下拉显示 8 个磁贴</string>
+    <string name="title_anim">快捷面板动画</string>
+    <string name="inactive_title">模块未启用</string>
+    <string name="inactive_summary">请在 LSPosed 中启用 QS Grid，然后重启 SystemUI。在此之前，设置不会传递到 SystemUI。</string>
+    <string name="cat_quick">快捷设置</string>
+    <string name="quick8_title">首次下拉显示 8 个磁贴</string>
+    <string name="quick8_summary">下拉一次时显示 8 个磁贴，而不是 6 个</string>
+    <string name="cat_grid">网格</string>
+    <string name="cols_title">快捷面板列数</string>
+    <string name="cols_summary">默认 6</string>
+    <string name="quick_title">首次下拉显示的磁贴数</string>
+    <string name="quick_summary">下拉一次时显示的磁贴数。默认 8</string>
+    <string name="cat_layout">布局</string>
+    <string name="wide_title">与通知面板同宽</string>
+    <string name="wide_summary">让快捷面板与通知面板一样宽</string>
+    <string name="repack_title">自动重新排列现有磁贴</string>
+    <string name="repack_summary">把原来的 4 列布局重新排列为当前列数</string>
+    <string name="nowbar_title">竖屏时 Now Bar 靠左</string>
+    <string name="nowbar_summary">平板竖握时，在左侧而不是中间打开 Now Bar 卡片</string>
+    <string name="cat_anim">动画</string>
+    <string name="anim_entry_title">快捷面板动画</string>
+    <string name="cat_advanced">高级</string>
+    <string name="res_title">覆盖 integer 资源</string>
+    <string name="res_summary">每行一个 名称=值。可使用 {cols} 和 {quick}。重启 SystemUI 后生效。</string>
+    <string name="methods_title">覆盖方法返回值</string>
+    <string name="methods_summary">每行一个 类#方法=值。重启 SystemUI 后生效。</string>
+    <string name="debug_title">调试日志</string>
+    <string name="debug_summary">将候选资源名写入 logcat (adb logcat -s QSGrid)</string>
+    <string name="restart_title">重启 SystemUI</string>
+    <string name="restart_summary">需要 root 权限</string>
+    <string name="restart_failed">无法重启：%1$s</string>
+    <string name="live_note">更改会立即保存并生效。只有“高级”中的覆盖项需要重启 SystemUI。</string>
+    <string name="preset_title">预设</string>
+    <string name="custom_hint">选择“自定义”后可分别调整各部分。</string>
+    <string name="seg_open">展开 (下拉时)</string>
+    <string name="seg_close">收起 (上滑时)</string>
+    <string name="seg_trans">扩展切换 (简洁视图 ↔ 完整快捷面板)</string>
+    <string name="seg_switch">通知 ↔ 快捷面板切换 (左右滑动)</string>
+    <string name="reset_title">重置自定义值</string>
+    <string name="reset_summary" formatted="false">将所有值恢复为默认 (时长 100%、默认曲线、关闭回弹)</string>
+    <string name="reset_confirm">要重置所有自定义动画值吗？</string>
+    <string name="reset_ok">重置</string>
+    <string name="reset_done">已重置自定义值</string>
+    <string name="scale_title" formatted="false">时长 (%)</string>
+    <string name="curve_title">曲线</string>
+    <string name="bezier_title">贝塞尔数值</string>
+    <string name="bezier_hint">x1, y1, x2, y2 (例如 0.4, 0, 0.2, 1)</string>
+    <string name="bezier_invalid">贝塞尔数值无效。例如 0.4, 0, 0.2, 1</string>
+    <string name="cat_spring">弹出面板回弹 (实验性)</string>
+    <string name="spring_title">展开时回弹</string>
+    <string name="spring_summary">弹出面板会稍微放大，并在结束时回弹</string>
+    <string name="stiff_title">强度</string>
+    <string name="damp_title" formatted="false">阻尼 (%)</string>
+    <string name="minscale_title" formatted="false">起始大小 (%)</string>
+    <string name="drop_title">下落距离 (dp)</string>
+    <string name="spring_note" formatted="false">阻尼越低，回弹越明显。100% 时不回弹。</string>
+    <string name="anim_note">下次打开快捷面板时生效。</string>
+    <string-array name="preset_labels">
+        <item>默认</item>
+        <item>经典</item>
+        <item>快速</item>
+        <item>流畅</item>
+        <item>自定义</item>
+    </string-array>
+    <string-array name="preset_descs">
+        <item>保持默认，不修改动画。</item>
+        <item>像旧版 One UI 一样使用匀称的标准曲线，稍慢一些。</item>
+        <item>时长缩短约一半，结尾立即停下，明显更快。</item>
+        <item>时长大幅延长，结尾像滑行一样慢慢停下。</item>
+        <item>使用下方设置的数值。</item>
+    </string-array>
+    <string-array name="curve_labels">
+        <item>保持原样</item>
+        <item>标准</item>
+        <item>减速</item>
+        <item>强减速</item>
+        <item>平滑 (先加速后减速)</item>
+        <item>回弹</item>
+        <item>匀速</item>
+        <item>自定义 (贝塞尔曲线)</item>
+    </string-array>
+    <string name="tablet_only_note" formatted="false">以下设置仅在平板上生效。</string>
+    <string name="phone_hidden_note" formatted="false">列数、首页磁贴数、面板宽度、重新排列、Now Bar 等平板专用设置在手机上已隐藏。</string>
+    <string name="spring_tablet_note" formatted="false">仅在平板上生效。手机没有弹出面板。</string>
+    <string name="spring_hidden_note" formatted="false">弹出面板回弹仅在平板上生效，因此在手机上已隐藏。</string>
+</resources>

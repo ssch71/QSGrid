@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <Preference
+        android:key="inactive_warning"
+        android:title="@string/inactive_title"
+        android:summary="@string/inactive_summary"
+        android:selectable="false"
+        app:isPreferenceVisible="false"
+        app:iconSpaceReserved="false" />
+
+    <ListPreference
+        android:key="anim_preset"
+        android:title="@string/preset_title"
+        android:dialogTitle="@string/preset_title"
+        android:entries="@array/preset_labels"
+        android:entryValues="@array/preset_values"
+        android:defaultValue="stock"
+        app:iconSpaceReserved="false" />
+
+    <Preference
+        android:key="custom_hint"
+        android:summary="@string/custom_hint"
+        android:selectable="false"
+        app:iconSpaceReserved="false" />
+
+    <PreferenceCategory
+        android:key="cat_open"
+        android:title="@string/seg_open"
+        app:iconSpaceReserved="false">
+        <SeekBarPreference
+            android:key="anim_open_scale"
+            android:title="@string/scale_title"
+            android:defaultValue="100"
+            android:max="300"
+            app:min="25"
+            app:seekBarIncrement="5"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            android:key="anim_open_curve"
+            android:title="@string/curve_title"
+            android:entries="@array/curve_labels"
+            android:entryValues="@array/curve_values"
+            android:defaultValue="stock"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <EditTextPreference
+            android:key="anim_open_bezier"
+            android:title="@string/bezier_title"
+            android:dialogMessage="@string/bezier_hint"
+            android:defaultValue="0.4,0,0.2,1"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+    <PreferenceCategory
+        android:key="cat_close"
+        android:title="@string/seg_close"
+        app:iconSpaceReserved="false">
+        <SeekBarPreference
+            android:key="anim_close_scale"
+            android:title="@string/scale_title"
+            android:defaultValue="100"
+            android:max="300"
+            app:min="25"
+            app:seekBarIncrement="5"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            android:key="anim_close_curve"
+            android:title="@string/curve_title"
+            android:entries="@array/curve_labels"
+            android:entryValues="@array/curve_values"
+            android:defaultValue="stock"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <EditTextPreference
+            android:key="anim_close_bezier"
+            android:title="@string/bezier_title"
+            android:dialogMessage="@string/bezier_hint"
+            android:defaultValue="0.4,0,0.2,1"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+    <PreferenceCategory
+        android:key="cat_trans"
+        android:title="@string/seg_trans"
+        app:iconSpaceReserved="false">
+        <SeekBarPreference
+            android:key="anim_trans_scale"
+            android:title="@string/scale_title"
+            android:defaultValue="100"
+            android:max="300"
+            app:min="25"
+            app:seekBarIncrement="5"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            android:key="anim_trans_curve"
+            android:title="@string/curve_title"
+            android:entries="@array/curve_labels"
+            android:entryValues="@array/curve_values"
+            android:defaultValue="stock"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <EditTextPreference
+            android:key="anim_trans_bezier"
+            android:title="@string/bezier_title"
+            android:dialogMessage="@string/bezier_hint"
+            android:defaultValue="0.4,0,0.2,1"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+    <PreferenceCategory
+        android:key="cat_switch"
+        android:title="@string/seg_switch"
+        app:iconSpaceReserved="false">
+        <SeekBarPreference
+            android:key="anim_switch_scale"
+            android:title="@string/scale_title"
+            android:defaultValue="100"
+            android:max="300"
+            app:min="25"
+            app:seekBarIncrement="5"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            android:key="anim_switch_curve"
+            android:title="@string/curve_title"
+            android:entries="@array/curve_labels"
+            android:entryValues="@array/curve_values"
+            android:defaultValue="stock"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <EditTextPreference
+            android:key="anim_switch_bezier"
+            android:title="@string/bezier_title"
+            android:dialogMessage="@string/bezier_hint"
+            android:defaultValue="0.4,0,0.2,1"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="cat_spring"
+        android:title="@string/cat_spring"
+        app:iconSpaceReserved="false">
+        <Preference
+            android:key="spring_tablet_note"
+            android:summary="@string/spring_tablet_note"
+            android:selectable="false"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="exp_popover_anim"
+            android:title="@string/spring_title"
+            android:summary="@string/spring_summary"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
+        <SeekBarPreference
+            android:key="anim_spring_stiffness"
+            android:title="@string/stiff_title"
+            android:dependency="exp_popover_anim"
+            android:defaultValue="420"
+            android:max="1500"
+            app:min="100"
+            app:seekBarIncrement="10"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false" />
+        <SeekBarPreference
+            android:key="anim_spring_damping"
+            android:title="@string/damp_title"
+            android:dependency="exp_popover_anim"
+            android:defaultValue="55"
+            android:max="100"
+            app:min="10"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false" />
+        <SeekBarPreference
+            android:key="anim_spring_min_scale"
+            android:title="@string/minscale_title"
+            android:dependency="exp_popover_anim"
+            android:defaultValue="90"
+            android:max="100"
+            app:min="70"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false" />
+        <SeekBarPreference
+            android:key="anim_spring_drop"
+            android:title="@string/drop_title"
+            android:dependency="exp_popover_anim"
+            android:defaultValue="48"
+            android:max="96"
+            app:min="0"
+            app:seekBarIncrement="2"
+            app:showSeekBarValue="true"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="spring_note"
+            android:summary="@string/spring_note"
+            android:selectable="false"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <Preference
+        android:key="spring_hidden_note"
+        android:summary="@string/spring_hidden_note"
+        android:selectable="false"
+        app:isPreferenceVisible="false"
+        app:iconSpaceReserved="false" />
+
+    <Preference
+        android:key="custom_reset"
+        android:title="@string/reset_title"
+        android:summary="@string/reset_summary"
+        app:iconSpaceReserved="false" />
+
+    <Preference
+        android:key="anim_note"
+        android:summary="@string/anim_note"
+        android:selectable="false"
+        app:iconSpaceReserved="false" />
+</PreferenceScreen>

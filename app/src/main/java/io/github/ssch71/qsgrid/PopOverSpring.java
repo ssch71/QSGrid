@@ -12,15 +12,23 @@ import android.view.View;
  * 목표값은 셰이드 펼침 정도(0..1)에서 나오고, 손가락보다 살짝 늦게 따라오며 끝에서 튕긴다.
  */
 final class PopOverSpring implements Choreographer.FrameCallback {
-    private static final float MIN_SCALE = 0.9f;
-    private static final float STIFFNESS = 420f;
-    private static final float DAMPING_RATIO = 0.55f;
-    private static final float DROP_DP = 48f;
+    private float minScale = 0.9f;
+    private float stiffness = 420f;
+    private float dampingRatio = 0.55f;
+    private float dropDp = 48f;
 
     private View panel;
     private float scale = 1f, velocity = 0f, target = 1f;
     private long lastFrameNanos;
     private boolean running;
+
+    /** 설정값 적용. minScale 은 0..1, dampingRatio 는 0..1. */
+    void configure(float minScale, float stiffness, float dampingRatio, float dropDp) {
+        this.minScale = Math.max(0.5f, Math.min(0.999f, minScale));
+        this.stiffness = Math.max(10f, stiffness);
+        this.dampingRatio = Math.max(0.05f, Math.min(1f, dampingRatio));
+        this.dropDp = Math.max(0f, dropDp);
+    }
 
     void update(View panel, View anchor, boolean popOver, float expansion) {
         if (panel != this.panel) {
@@ -33,7 +41,7 @@ final class PopOverSpring implements Choreographer.FrameCallback {
         }
         float e = Math.max(0f, Math.min(1f, expansion));
         float eased = 1f - (1f - e) * (1f - e) * (1f - e);    // easeOutCubic
-        target = MIN_SCALE + (1f - MIN_SCALE) * eased;
+        target = minScale + (1f - minScale) * eased;
         if (!running && scale == 1f && velocity == 0f && e < 1f) {
             // 접힌 상태에서 새로 열기 시작: 피벗 잡고 목표값에서 출발
             setPivot(panel, anchor);
@@ -64,8 +72,8 @@ final class PopOverSpring implements Choreographer.FrameCallback {
         if (!running || panel == null) return;
         float dt = lastFrameNanos == 0 ? 1f / 120f : Math.min((now - lastFrameNanos) / 1e9f, 1f / 30f);
         lastFrameNanos = now;
-        float damping = 2f * DAMPING_RATIO * (float) Math.sqrt(STIFFNESS);
-        float accel = -STIFFNESS * (scale - target) - damping * velocity;
+        float damping = 2f * dampingRatio * (float) Math.sqrt(stiffness);
+        float accel = -stiffness * (scale - target) - damping * velocity;
         velocity += accel * dt;
         scale += velocity * dt;
         boolean settled = Math.abs(scale - target) < 0.0005f && Math.abs(velocity) < 0.005f;
@@ -84,7 +92,7 @@ final class PopOverSpring implements Choreographer.FrameCallback {
 
     private void apply() {
         float density = panel.getResources().getDisplayMetrics().density;
-        float drop = (scale - 1f) / (1f - MIN_SCALE) * DROP_DP * density; // 0.9 -> -48dp, 1 -> 0, 오버슈트 -> 살짝 아래
+        float drop = (scale - 1f) / (1f - minScale) * dropDp * density; // 시작 크기 -> -dropDp, 1 -> 0, 오버슈트 -> 살짝 아래
         panel.setScaleX(scale);
         panel.setScaleY(scale);
         panel.setTranslationY(drop);
