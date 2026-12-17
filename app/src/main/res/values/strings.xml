@@ -82,4 +82,8 @@
         <item>Linear</item>
         <item>Custom (cubic Bézier)</item>
     </string-array>
+    <string name="tablet_only_note" formatted="false">These settings only work on tablets.</string>
+    <string name="phone_hidden_note" formatted="false">Tablet-only settings (columns, first-page tiles, panel width, rearranging, Now Bar) are hidden on phones.</string>
+    <string name="spring_tablet_note" formatted="false">Only works on tablets. Phones have no popover.</string>
+    <string name="spring_hidden_note" formatted="false">Popover bounce only works on tablets, so it is hidden on phones.</string>
 </resources>

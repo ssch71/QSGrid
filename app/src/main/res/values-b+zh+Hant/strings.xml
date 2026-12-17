@@ -81,4 +81,8 @@
         <item>等速</item>
         <item>自訂 (貝茲曲線)</item>
     </string-array>
+    <string name="tablet_only_note" formatted="false">以下設定僅在平板上生效。</string>
+    <string name="phone_hidden_note" formatted="false">欄數、首頁圖塊數、面板寬度、重新排列、Now Bar 等平板專用設定在手機上已隱藏。</string>
+    <string name="spring_tablet_note" formatted="false">僅在平板上生效。手機沒有彈出面板。</string>
+    <string name="spring_hidden_note" formatted="false">彈出面板回彈僅在平板上生效，因此在手機上已隱藏。</string>
 </resources>

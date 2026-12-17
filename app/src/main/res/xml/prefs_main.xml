@@ -23,11 +23,24 @@
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
+    <!-- 폰: 태블릿 전용 옵션이 숨겨졌다는 안내 -->
+    <Preference
+        android:key="phone_hidden_note"
+        android:summary="@string/phone_hidden_note"
+        android:selectable="false"
+        app:isPreferenceVisible="false"
+        app:iconSpaceReserved="false" />
+
     <!-- 태블릿 전용 -->
     <PreferenceCategory
         android:key="cat_grid"
         android:title="@string/cat_grid"
         app:iconSpaceReserved="false">
+        <Preference
+            android:key="tablet_only_note"
+            android:summary="@string/tablet_only_note"
+            android:selectable="false"
+            app:iconSpaceReserved="false" />
         <SeekBarPreference
             android:key="cols"
             android:title="@string/cols_title"

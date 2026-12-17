@@ -81,4 +81,8 @@
         <item>匀速</item>
         <item>自定义 (贝塞尔曲线)</item>
     </string-array>
+    <string name="tablet_only_note" formatted="false">以下设置仅在平板上生效。</string>
+    <string name="phone_hidden_note" formatted="false">列数、首页磁贴数、面板宽度、重新排列、Now Bar 等平板专用设置在手机上已隐藏。</string>
+    <string name="spring_tablet_note" formatted="false">仅在平板上生效。手机没有弹出面板。</string>
+    <string name="spring_hidden_note" formatted="false">弹出面板回弹仅在平板上生效，因此在手机上已隐藏。</string>
 </resources>

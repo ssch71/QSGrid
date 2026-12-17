@@ -81,4 +81,8 @@
         <item>一定速度</item>
         <item>カスタム (ベジェ曲線)</item>
     </string-array>
+    <string name="tablet_only_note" formatted="false">以下の設定はタブレットでのみ動作します。</string>
+    <string name="phone_hidden_note" formatted="false">列数、最初のページのタイル数、パネル幅、再配置、Now Bar などのタブレット専用設定はスマートフォンでは非表示です。</string>
+    <string name="spring_tablet_note" formatted="false">タブレットでのみ動作します。スマートフォンにはポップオーバーがありません。</string>
+    <string name="spring_hidden_note" formatted="false">ポップオーバーの跳ねはタブレットでのみ動作するため、スマートフォンでは非表示です。</string>
 </resources>

@@ -81,4 +81,8 @@
         <item>일정한 속도</item>
         <item>직접 입력 (베지어)</item>
     </string-array>
+    <string name="tablet_only_note" formatted="false">아래 설정은 태블릿에서만 작동해요.</string>
+    <string name="phone_hidden_note" formatted="false">열 수, 첫 화면 타일 수, 패널 폭, 재배치, Now Bar 같은 태블릿 전용 설정은 폰에서 숨겨져 있어요.</string>
+    <string name="spring_tablet_note" formatted="false">태블릿에서만 작동해요. 폰에는 팝오버가 없어요.</string>
+    <string name="spring_hidden_note" formatted="false">팝오버 튕김은 태블릿에서만 작동해서 폰에서는 숨겨져 있어요.</string>
 </resources>

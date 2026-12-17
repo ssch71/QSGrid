@@ -146,6 +146,11 @@
         android:key="cat_spring"
         android:title="@string/cat_spring"
         app:iconSpaceReserved="false">
+        <Preference
+            android:key="spring_tablet_note"
+            android:summary="@string/spring_tablet_note"
+            android:selectable="false"
+            app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
             android:key="exp_popover_anim"
             android:title="@string/spring_title"
@@ -196,6 +201,13 @@
             android:selectable="false"
             app:iconSpaceReserved="false" />
     </PreferenceCategory>
+
+    <Preference
+        android:key="spring_hidden_note"
+        android:summary="@string/spring_hidden_note"
+        android:selectable="false"
+        app:isPreferenceVisible="false"
+        app:iconSpaceReserved="false" />
 
     <Preference
         android:key="custom_reset"

@@ -42,6 +42,7 @@ public class SettingsActivity extends AppCompatActivity {
             // 폰은 애니메이션 + 타일 8개 스위치만, 태블릿은 열 수·폭·Now Bar 등 태블릿 전용 옵션까지
             boolean tablet = UiPrefs.isTablet();
             setVisible("cat_quick", !tablet);
+            setVisible("phone_hidden_note", !tablet);
             setVisible("cat_grid", tablet);
             setVisible("cat_layout", tablet);
             SwitchPreferenceCompat eight = findPreference("quick_eight");

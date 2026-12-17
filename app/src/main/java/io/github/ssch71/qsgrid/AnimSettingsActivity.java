@@ -145,6 +145,8 @@ public class AnimSettingsActivity extends AppCompatActivity {
             // 팝오버 튕김은 태블릿 팝오버에만 걸린다
             Preference spring = findPreference("cat_spring");
             if (spring != null) spring.setVisible(custom && UiPrefs.isTablet());
+            Preference springHidden = findPreference("spring_hidden_note");
+            if (springHidden != null) springHidden.setVisible(custom && !UiPrefs.isTablet());
             Preference reset = findPreference("custom_reset");
             if (reset != null) reset.setVisible(custom);
         }
