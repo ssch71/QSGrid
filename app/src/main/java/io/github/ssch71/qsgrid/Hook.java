@@ -50,11 +50,11 @@ public class Hook extends XposedModule {
             "column", "tile", "row", "qs", "quick", "panel", "grid", "span"
     };
 
-    private static volatile int cols = Prefs.DEF_COLS;
+    static volatile int cols = Prefs.DEF_COLS;
     private static volatile int quick = Prefs.DEF_QUICK;
     static volatile boolean debug;
     private static volatile boolean wide = true;
-    private static volatile boolean repack = true;
+    static volatile boolean repack = true;
     static volatile boolean nowBarLeft = true;
     /* LSPosed 가 보관하는 원격 설정 (앱에서 바꾸면 바로 변경 알림이 온다). 리스너는 강하게 잡아 둠. */
     private static SharedPreferences sharedPrefs;
@@ -139,18 +139,29 @@ public class Hook extends XposedModule {
         } else {
             // 설정을 바로 반영하려고 훅은 항상 걸고, 값은 훅 안에서 확인
             hookPanelWidth();
-            hookGridColumns(cl);
-            hookRepack(cl);
-            hookResizeLimits(cl);
-            hookMediaResizeHandle(cl);
-            hookMediaCollapse(cl);
-            hookEmptyMediaLayout(cl);
-            hookWideLabel(cl);
-            NowBarHook.install(cl);
+            if (Hook85.isOneUi85(cl)) {
+                // One UI 8.5: 그리드 구조가 달라 전용 훅만 건다 (9.0 훅은 걸지 않음)
+                Hook85.install(cl);
+                NowBarHook.install(cl);
+            } else {
+                install90(cl);
+            }
         }
         hookTopCustomizer(cl);
         AnimHook.install();
         hookMethods(cl);
+    }
+
+    /** One UI 9.0 태블릿 훅 (기존 그대로) */
+    private void install90(ClassLoader cl) {
+        hookGridColumns(cl);
+        hookRepack(cl);
+        hookResizeLimits(cl);
+        hookMediaResizeHandle(cl);
+        hookMediaCollapse(cl);
+        hookEmptyMediaLayout(cl);
+        hookWideLabel(cl);
+        NowBarHook.install(cl);
     }
 
     /* ---------- 퀵패널 열 수 ---------- */
@@ -462,7 +473,7 @@ public class Hook extends XposedModule {
         }
     }
 
-    private static String tileKey(Object t) {
+    static String tileKey(Object t) {
         return Refl.getObjectField(t, "type") + "|" + Refl.getObjectField(t, "spec");
     }
 
@@ -470,7 +481,7 @@ public class Hook extends XposedModule {
      * 정규화(4열 기준) 전에 저장돼 있던 위치/크기를 N열 안에서 그대로 복원.
      * 원래 위치가 없거나(새 타일) N열을 벗어나거나 겹치면 그 타일만 빈 칸에 채운다.
      */
-    private static List<Object> restoreTiles(List<?> tiles, Map<String, int[]> orig,
+    static List<Object> restoreTiles(List<?> tiles, Map<String, int[]> orig,
             Constructor<?> tileCtor) throws Exception {
         if (tiles == null || tiles.isEmpty()) return null;
         Set<Long> used = new HashSet<>();

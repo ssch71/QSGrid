@@ -3,6 +3,9 @@
 One UI 9 태블릿 퀵패널 6열 복원 + 퀵패널 함께 보기 첫 화면 타일 수 지정 LSPosed 모듈.
 
 - 스코프: `com.android.systemui`
+- 지원: One UI 9.0, One UI 8.5 (태블릿 그리드 훅은 버전별로 따로 걸려요. `ro.build.version.oneui`가 80500~89999면 8.5 전용 훅(`Hook85`), 그 외엔 9.0 훅)
+  - 8.5에서 되는 것: 열 수, 세로 4열 재패킹 → N열 정리, 타일 크기 조절 최대 폭, 함께 보기 타일 수, 패널 폭, Now Bar, 애니메이션
+  - 8.5에서 안 거는 것: 9.0 전용 미디어 보정(End 핸들, 접힘, 대기 화면)과 넓은 라벨 보정
 - 최신 libxposed API 101 모듈이에요 (`META-INF/xposed/`). 예전 Xposed API를 쓰지 않아 LSPosed에 legacy 경고가 뜨지 않아요. API 101을 지원하는 LSPosed가 필요해요.
 - 설정은 LSPosed 원격 설정으로 SystemUI에 전달돼요. LSPosed에서 모듈을 켜 둬야 설정이 전달돼요.
 - 기본값: 6열 / 첫 화면 8개

@@ -7,8 +7,8 @@ android {
         applicationId 'io.github.ssch71.qsgrid'
         minSdk 31
         targetSdk 35
-        versionCode 15
-        versionName "1.14"
+        versionCode 16
+        versionName "1.15"
     }
     // Release signing comes from env vars that CI fills from repository secrets.
     // Without them (forks, local builds) the release build falls back to the debug key.
