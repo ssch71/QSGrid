@@ -88,4 +88,6 @@
     <string name="spring_hidden_note" formatted="false">Popover bounce only works on tablets, so it is hidden on phones.</string>
     <string name="cover_paging_title">Cover screen quick panel pages</string>
     <string name="cover_paging_summary">On the cover screen, swipe left or right to move between pages of tiles instead of scrolling. While editing, hold a tile at the left or right edge to move it to another page.</string>
+    <string name="cover_edit_title">Edit button on cover quick panel</string>
+    <string name="cover_edit_summary">Show an Edit button at the bottom of the cover screen quick panel. Tap it again (Done) to finish editing.</string>
 </resources>

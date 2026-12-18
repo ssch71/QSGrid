@@ -21,6 +21,7 @@ final class Prefs {
     static final String K_ANIM = "exp_popover_anim";
     static final String K_NOWBAR_LEFT = "nowbar_left_portrait";
     static final String K_COVER_PAGING = "cover_paging";
+    static final String K_COVER_EDIT = "cover_edit_button";
 
     static final int DEF_COLS = 6;
     static final int DEF_QUICK = 8;

@@ -42,6 +42,7 @@ import java.util.List;
  * - 세로 스크롤 후 손을 떼면 가장 가까운 페이지로 맞춤
  * - 편집 중 타일을 끌고 좌우 끝에 잠깐 머무르면 다음/이전 페이지
  * - 페이지 점은 디스플레이 컷아웃(플립5 커버 카메라 부분)을 피해 아래쪽에 그림
+ * - 같은 줄 오른쪽에 편집/완료 버튼 (EditModeViewModelImpl#toggleEditMode)
  */
 final class CoverPager {
     private static final String QS = "com.android.systemui.samsung.quicksetting.";
@@ -56,6 +57,7 @@ final class CoverPager {
     private static final String SCROLL_STATE = "androidx.compose.foundation.ScrollState";
 
     static volatile boolean enabled = true;
+    static volatile boolean editButton = true;
 
     private static Method consume;
     private static Object localDisplayType, localView, localViewModel;
@@ -291,6 +293,17 @@ final class CoverPager {
         }
     }
 
+    private static void toggleEdit() {
+        Object vm = vmRef.get();
+        if (vm == null) return;
+        try {
+            Refl.callMethod(Refl.getObjectField(vm, "$$delegate_0"), "toggleEditMode");
+        } catch (Throwable t) {
+            log("cover edit toggle failed: " + t);
+        }
+        invalidateDots();
+    }
+
     private static ValueAnimator scrollAnim;
 
     /** ScrollState 를 target 까지 부드럽게 (dispatchRawDelta 로, 메인 스레드) */
@@ -332,7 +345,7 @@ final class CoverPager {
     static final class Gesture {
         static final MotionEvent CONSUME = MotionEvent.obtain(0, 0, MotionEvent.ACTION_CANCEL, 0, 0, 0);
 
-        private static final int NONE = 0, PAGE = 1, PASS = 2;
+        private static final int NONE = 0, PAGE = 1, PASS = 2, BUTTON = 3;
         private static int mode = NONE;
         private static float downX, downY;
         private static long downT;
@@ -344,6 +357,11 @@ final class CoverPager {
             float dp = v.getResources().getDisplayMetrics().density;
             switch (ev.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN: {
+                    if (dots.hitButton(ev.getX(), ev.getY())) {
+                        mode = BUTTON;
+                        dots.setPressed(true);
+                        return CONSUME;
+                    }
                     mode = NONE;
                     downX = ev.getX();
                     downY = ev.getY();
@@ -355,6 +373,10 @@ final class CoverPager {
                     return null;
                 }
                 case MotionEvent.ACTION_MOVE: {
+                    if (mode == BUTTON) {
+                        dots.setPressed(dots.hitButton(ev.getX(), ev.getY()));
+                        return CONSUME;
+                    }
                     if (vt != null) vt.addMovement(ev);
                     float dx = ev.getX() - downX, dy = ev.getY() - downY;
                     if (mode == NONE) {
@@ -384,6 +406,17 @@ final class CoverPager {
                 }
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL: {
+                    if (mode == BUTTON) {
+                        boolean click = ev.getActionMasked() == MotionEvent.ACTION_UP
+                                && dots.hitButton(ev.getX(), ev.getY());
+                        dots.setPressed(false);
+                        mode = NONE;
+                        if (click) {
+                            v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+                            main.post(CoverPager::toggleEdit);
+                        }
+                        return CONSUME;
+                    }
                     cancelEdge();
                     if (mode == PAGE) {
                         float dx = ev.getX() - downX;
@@ -411,7 +444,7 @@ final class CoverPager {
                     return null;
                 }
                 default:
-                    return mode == PAGE ? CONSUME : null;
+                    return mode == PAGE || mode == BUTTON ? CONSUME : null;
             }
         }
 
@@ -502,20 +535,41 @@ final class CoverPager {
     }
 
     static void invalidateDots() {
-        dots.invalidateSelf();
+        if (Looper.myLooper() == Looper.getMainLooper()) dots.invalidateSelf();
+        else main.post(dots::invalidateSelf);
     }
 
     static final class Dots extends Drawable implements ViewTreeObserver.OnPreDrawListener {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF btn = new android.graphics.RectF();
+        private volatile boolean btnVisible, pressed;
         private int lastCount = -1, lastCur = -1;
+        private boolean lastEdit;
+
+        boolean hitButton(float x, float y) {
+            if (!btnVisible) return false;
+            View v = viewRef.get();
+            float slop = v == null ? 0 : 6 * v.getResources().getDisplayMetrics().density;
+            return x >= btn.left - slop && x <= btn.right + slop && y >= btn.top - slop && y <= btn.bottom + slop;
+        }
+
+        void setPressed(boolean p) {
+            if (pressed != p) {
+                pressed = p;
+                invalidateSelf();
+            }
+        }
 
         @Override
         public boolean onPreDraw() {
             Pages p = enabled ? pages() : null;
             int c = p == null ? 0 : p.count, cur = p == null ? 0 : p.current;
-            if (c != lastCount || cur != lastCur) {
+            boolean edit = isEditing();
+            if (c != lastCount || cur != lastCur || edit != lastEdit) {
                 lastCount = c;
                 lastCur = cur;
+                lastEdit = edit;
                 invalidateSelf();
             }
             return true;
@@ -524,27 +578,69 @@ final class CoverPager {
         @Override
         public void draw(Canvas canvas) {
             View v = viewRef.get();
-            if (v == null || !enabled) return;
-            Pages p = pages();
-            if (p == null || p.count <= 1) return;
+            btnVisible = false;
+            if (v == null) return;
+            Pages p = enabled ? pages() : null;
+            int count = p == null ? 0 : p.count;
+            boolean showBtn = editButton && vmRef.get() != null;
+            if (count <= 1 && !showBtn) return;
+
             float dp = v.getResources().getDisplayMetrics().density;
             float r = 3.5f * dp, gap = 8 * dp;
-            float width = p.count * 2 * r + (p.count - 1) * gap;
-            float cy = v.getHeight() - 9 * dp;
-            float cx = centerAvoidingCutout(v, cy, width, r, dp);
-            float x = cx - width / 2f + r;
-            for (int i = 0; i < p.count; i++) {
-                paint.setColor(i == p.current ? 0xF0FFFFFF : 0x66FFFFFF);
-                canvas.drawCircle(x, cy, r, paint);
-                x += 2 * r + gap;
+            float dotsW = count > 1 ? count * 2 * r + (count - 1) * gap : 0;
+            float cy = v.getHeight() - 18 * dp;
+            float bh = 28 * dp;
+
+            String label = label(isEditing());
+            text.setColor(0xFFFFFFFF);
+            text.setTextSize(13 * v.getResources().getDisplayMetrics().scaledDensity);
+            text.setTypeface(android.graphics.Typeface.create("sec", android.graphics.Typeface.BOLD));
+            float bw = showBtn ? text.measureText(label) + 28 * dp : 0;
+
+            // 컷아웃을 피한 가로 구간: 버튼은 오른쪽 끝, 점은 남은 곳 가운데
+            float[] span = freeSpan(v, cy, bh / 2f, dotsW + bw + 16 * dp, dp);
+            if (showBtn) {
+                btn.set(span[1] - bw, cy - bh / 2f, span[1], cy + bh / 2f);
+                paint.setColor(pressed ? 0x66FFFFFF : 0x33FFFFFF);
+                canvas.drawRoundRect(btn, bh / 2f, bh / 2f, paint);
+                Paint.FontMetrics fm = text.getFontMetrics();
+                canvas.drawText(label, btn.centerX() - text.measureText(label) / 2f,
+                        cy - (fm.ascent + fm.descent) / 2f, text);
+                btnVisible = true;
+            }
+            if (count > 1) {
+                float right = showBtn ? btn.left - 8 * dp : span[1];
+                float center = v.getWidth() / 2f;
+                // 화면 가운데에 둘 수 있으면 가운데, 아니면 남은 구간 가운데
+                float cx = (center - dotsW / 2f >= span[0] && center + dotsW / 2f <= right)
+                        ? center : (span[0] + right) / 2f;
+                float x = cx - dotsW / 2f + r;
+                for (int i = 0; i < count; i++) {
+                    paint.setColor(i == p.current ? 0xF0FFFFFF : 0x66FFFFFF);
+                    canvas.drawCircle(x, cy, r, paint);
+                    x += 2 * r + gap;
+                }
             }
         }
 
+        private static String label(boolean editing) {
+            java.util.Locale l = java.util.Locale.getDefault();
+            String lang = l.getLanguage();
+            if ("ko".equals(lang)) return editing ? "완료" : "편집";
+            if ("ja".equals(lang)) return editing ? "完了" : "編集";
+            if ("zh".equals(lang)) {
+                boolean hant = "Hant".equals(l.getScript()) || "TW".equals(l.getCountry())
+                        || "HK".equals(l.getCountry()) || "MO".equals(l.getCountry());
+                return editing ? "完成" : (hant ? "編輯" : "编辑");
+            }
+            return editing ? "Done" : "Edit";
+        }
+
         /**
-         * 점 줄(높이 cy±r) 과 겹치는 컷아웃 영역을 빼고 남는 가로 구간 중
-         * 가운데를 품는 구간(없으면 가장 넓은 구간)의 가운데.
+         * 높이 cy±halfH 줄에서 컷아웃(플립5 커버 카메라)과 겹치는 부분을 뺀 가로 구간 중
+         * need 이상 넓은 구간. 화면 오른쪽 끝을 품는 구간을 먼저, 없으면 가장 넓은 구간.
          */
-        private static float centerAvoidingCutout(View v, float cy, float width, float r, float dp) {
+        private static float[] freeSpan(View v, float cy, float halfH, float need, float dp) {
             float margin = 24 * dp, pad = 8 * dp;
             float lo = margin, hi = v.getWidth() - margin;
             List<float[]> blocks = new ArrayList<>();
@@ -556,14 +652,13 @@ final class CoverPager {
                     v.getLocationInWindow(loc);
                     for (Rect b : dc.getBoundingRects()) {
                         float top = b.top - loc[1] - pad, bottom = b.bottom - loc[1] + pad;
-                        if (bottom < cy - r || top > cy + r) continue;
+                        if (bottom < cy - halfH || top > cy + halfH) continue;
                         blocks.add(new float[]{b.left - loc[0] - pad, b.right - loc[0] + pad});
                     }
                 }
             } catch (Throwable ignored) {
             }
-            float center = v.getWidth() / 2f;
-            if (blocks.isEmpty()) return center;
+            if (blocks.isEmpty()) return new float[]{lo, hi};
             blocks.sort((a, b) -> Float.compare(a[0], b[0]));
             List<float[]> free = new ArrayList<>();
             float start = lo;
@@ -574,11 +669,11 @@ final class CoverPager {
             if (start < hi) free.add(new float[]{start, hi});
             float[] best = null;
             for (float[] f : free) {
-                if (f[1] - f[0] < width) continue;
-                if (center - width / 2f >= f[0] && center + width / 2f <= f[1]) return center;
+                if (f[1] - f[0] < need) continue;
+                if (f[1] >= hi) return f;
                 if (best == null || f[1] - f[0] > best[1] - best[0]) best = f;
             }
-            return best != null ? (best[0] + best[1]) / 2f : center;
+            return best != null ? best : new float[]{lo, hi};
         }
 
         @Override

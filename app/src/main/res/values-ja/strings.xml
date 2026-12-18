@@ -87,4 +87,6 @@
     <string name="spring_hidden_note" formatted="false">ポップオーバーの跳ねはタブレットでのみ動作するため、スマートフォンでは非表示です。</string>
     <string name="cover_paging_title">カバー画面のクイックパネルをページ切り替えに</string>
     <string name="cover_paging_summary">カバー画面でタイルが入りきらないとき、上下スクロールの代わりに左右にスワイプしてページを切り替えます。編集中はタイルを左右の端でしばらく止めると次のページに移動します。</string>
+    <string name="cover_edit_title">カバーのクイックパネルに編集ボタン</string>
+    <string name="cover_edit_summary">カバー画面のクイックパネルの下に編集ボタンを表示します。編集中は完了に変わります。</string>
 </resources>

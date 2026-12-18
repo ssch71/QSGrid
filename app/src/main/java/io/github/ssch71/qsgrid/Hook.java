@@ -118,6 +118,8 @@ public class Hook extends XposedModule {
         methodOverrides = Prefs.parse(p.getString(Prefs.K_METHODS, Prefs.DEF_METHODS), cols, quick);
         nowBarLeft = p.getBoolean(Prefs.K_NOWBAR_LEFT, true);
         CoverPager.enabled = p.getBoolean(Prefs.K_COVER_PAGING, true);
+        CoverPager.editButton = p.getBoolean(Prefs.K_COVER_EDIT, true);
+        CoverPager.invalidateDots();
         AnimHook.onPrefs(p);
         log("cols=" + cols + " quick=" + quick + " wide=" + wide + " repack=" + repack + " nowBarLeft=" + nowBarLeft
                 + " res=" + resOverrides + " methods=" + methodOverrides);

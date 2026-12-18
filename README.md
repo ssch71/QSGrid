@@ -51,6 +51,7 @@ Author: ssch71
 
 - 좌우로 스와이프하면 보이는 줄 수만큼 한 페이지씩 넘어가요. 위아래로 굴려도 손을 떼면 가장 가까운 페이지에 맞춰 멈춰요.
 - 편집할 땐 타일을 끌어서 왼쪽이나 오른쪽 끝에 0.6초 대고 있으면 다음/이전 페이지로 넘어가요. 편집 중엔 타일 끌기와 헷갈리지 않게 빠르게 튕긴 스와이프만 페이지로 받아요.
+- 아래쪽 줄 오른쪽에 **편집** 버튼(편집 중엔 **완료**)이 있어요. 누르면 순정 `EditModeViewModelImpl#toggleEditMode`를 불러요. 설정 → **커버 퀵패널 편집 버튼**으로 끌 수 있어요.
 - 페이지 점은 아래쪽에 그리고, 디스플레이 컷아웃(플립5 커버 카메라 부분)과 겹치면 겹치지 않는 쪽 가운데로 옮겨요.
 - 훅: `QuickSettingTilePanel`에서 `LocalDisplayType == COVER`일 때 그 안의 `rememberScrollState()`와 `LocalView`를 잡고, `AndroidComposeView#dispatchTouchEvent`에서 좌우 스와이프를 받아요. `adb logcat -s QSGrid`에 `cover pager hooks: N`, 커버 퀵패널을 처음 열면 `cover panel view attached`가 찍혀요.
 

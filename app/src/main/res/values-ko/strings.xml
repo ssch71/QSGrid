@@ -87,4 +87,6 @@
     <string name="spring_hidden_note" formatted="false">팝오버 튕김은 태블릿에서만 작동해서 폰에서는 숨겨져 있어요.</string>
     <string name="cover_paging_title">커버 화면 퀵패널 페이지 넘기기</string>
     <string name="cover_paging_summary">커버 화면에서 타일이 넘치면 위아래로 스크롤하는 대신 좌우로 넘겨요. 편집할 땐 타일을 끌어서 왼쪽이나 오른쪽 끝에 잠깐 대면 다음 페이지로 넘어가요.</string>
+    <string name="cover_edit_title">커버 퀵패널 편집 버튼</string>
+    <string name="cover_edit_summary">커버 화면 퀵패널 아래에 편집 버튼을 보여줘요. 편집 중엔 완료로 바뀌어요.</string>
 </resources>

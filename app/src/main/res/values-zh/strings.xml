@@ -87,4 +87,6 @@
     <string name="spring_hidden_note" formatted="false">弹出面板回弹仅在平板上生效，因此在手机上已隐藏。</string>
     <string name="cover_paging_title">外屏快捷面板分页</string>
     <string name="cover_paging_summary">外屏磁贴放不下时，左右滑动翻页，而不是上下滚动。编辑时把磁贴拖到左右边缘停留片刻即可移到另一页。</string>
+    <string name="cover_edit_title">外屏快捷面板编辑按钮</string>
+    <string name="cover_edit_summary">在外屏快捷面板底部显示编辑按钮，编辑时变为完成。</string>
 </resources>
