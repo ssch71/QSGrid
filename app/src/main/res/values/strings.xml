@@ -86,4 +86,6 @@
     <string name="phone_hidden_note" formatted="false">Tablet-only settings (columns, first-page tiles, panel width, rearranging, Now Bar) are hidden on phones.</string>
     <string name="spring_tablet_note" formatted="false">Only works on tablets. Phones have no popover.</string>
     <string name="spring_hidden_note" formatted="false">Popover bounce only works on tablets, so it is hidden on phones.</string>
+    <string name="cover_paging_title">Cover screen quick panel pages</string>
+    <string name="cover_paging_summary">On the cover screen, swipe left or right to move between pages of tiles instead of scrolling. While editing, hold a tile at the left or right edge to move it to another page.</string>
 </resources>

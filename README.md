@@ -45,6 +45,15 @@ Author: ssch71
 
 `adb logcat -s QSGrid`에서 `anim fling hook`, `anim transition hook` 개수가 0이면 One UI 버전에서 이름이 바뀐 것이고, 디버그 로그를 켜면 바뀐 길이가 `anim open: 350ms -> 210ms`처럼 찍혀요.
 
+## 플립 커버 화면 퀵패널 페이지 넘기기
+
+설정 → **커버 화면 퀵패널 페이지 넘기기**(기본 켬, 폰 설정에 있음). 커버 화면에서 타일이 보이는 칸을 넘으면 순정은 위아래로 스크롤하는데, 이걸 좌우로 넘기는 페이지로 바꿔요.
+
+- 좌우로 스와이프하면 보이는 줄 수만큼 한 페이지씩 넘어가요. 위아래로 굴려도 손을 떼면 가장 가까운 페이지에 맞춰 멈춰요.
+- 편집할 땐 타일을 끌어서 왼쪽이나 오른쪽 끝에 0.6초 대고 있으면 다음/이전 페이지로 넘어가요. 편집 중엔 타일 끌기와 헷갈리지 않게 빠르게 튕긴 스와이프만 페이지로 받아요.
+- 페이지 점은 아래쪽에 그리고, 디스플레이 컷아웃(플립5 커버 카메라 부분)과 겹치면 겹치지 않는 쪽 가운데로 옮겨요.
+- 훅: `QuickSettingTilePanel`에서 `LocalDisplayType == COVER`일 때 그 안의 `rememberScrollState()`와 `LocalView`를 잡고, `AndroidComposeView#dispatchTouchEvent`에서 좌우 스와이프를 받아요. `adb logcat -s QSGrid`에 `cover pager hooks: N`, 커버 퀵패널을 처음 열면 `cover panel view attached`가 찍혀요.
+
 ## 세로 화면 Now Bar 왼쪽 정렬
 
 순정은 태블릿 가로에서만 Now Bar 카드를 왼쪽에 열고, 세로에선 가운데에 열어요. 설정 → **세로 화면에서 Now Bar 왼쪽 정렬**(기본 켬)을 켜면 세로에서도 가로와 같은 왼쪽 여백으로 열어요.

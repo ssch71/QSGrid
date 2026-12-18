@@ -21,6 +21,12 @@
             android:summary="@string/quick8_summary"
             android:persistent="false"
             app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="cover_paging"
+            android:title="@string/cover_paging_title"
+            android:summary="@string/cover_paging_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
     <!-- 폰: 태블릿 전용 옵션이 숨겨졌다는 안내 -->
