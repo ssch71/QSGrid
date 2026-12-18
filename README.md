@@ -45,15 +45,18 @@ Author: ssch71
 
 `adb logcat -s QSGrid`에서 `anim fling hook`, `anim transition hook` 개수가 0이면 One UI 버전에서 이름이 바뀐 것이고, 디버그 로그를 켜면 바뀐 길이가 `anim open: 350ms -> 210ms`처럼 찍혀요.
 
-## 플립 커버 화면 퀵패널 페이지 넘기기
+## 플립 커버 화면 퀵패널
 
-설정 → **커버 화면 퀵패널 페이지 넘기기**(기본 켬, 폰 설정에 있음). 커버 화면에서 타일이 보이는 칸을 넘으면 순정은 위아래로 스크롤하는데, 이걸 좌우로 넘기는 페이지로 바꿔요.
+커버 화면 퀵패널은 메인 퀵패널(Compose)과 달리 View 기반(`com.android.systemui.qp.Subscreen*`)이에요. 폰 설정에 두 스위치가 있어요(둘 다 기본 켬).
 
-- 좌우로 스와이프하면 보이는 줄 수만큼 한 페이지씩 넘어가요. 위아래로 굴려도 손을 떼면 가장 가까운 페이지에 맞춰 멈춰요.
-- 편집할 땐 타일을 끌어서 왼쪽이나 오른쪽 끝에 0.6초 대고 있으면 다음/이전 페이지로 넘어가요. 편집 중엔 타일 끌기와 헷갈리지 않게 빠르게 튕긴 스와이프만 페이지로 받아요.
-- 아래쪽 줄 오른쪽에 **편집** 버튼(편집 중엔 **완료**)이 있어요. 누르면 순정 `EditModeViewModelImpl#toggleEditMode`를 불러요. 설정 → **커버 퀵패널 편집 버튼**으로 끌 수 있어요.
-- 페이지 점은 아래쪽에 그리고, 디스플레이 컷아웃(플립5 커버 카메라 부분)과 겹치면 겹치지 않는 쪽 가운데로 옮겨요.
-- 훅: `QuickSettingTilePanel`에서 `LocalDisplayType == COVER`일 때 그 안의 `rememberScrollState()`와 `LocalView`를 잡고, `AndroidComposeView#dispatchTouchEvent`에서 좌우 스와이프를 받아요. `adb logcat -s QSGrid`에 `cover pager hooks: N`, 커버 퀵패널을 처음 열면 `cover panel view attached`가 찍혀요.
+- **커버 퀵패널 칸이 넘치면 다음 페이지로**: 순정 `SubscreenPagedTileLayout.onMeasure`는 페이지 수를 "타일 개수 ÷ 16"으로 세는데 배치는 칸 수(미디어 3칸, 밝기 3~4칸)로 해서, 버튼이 많으면 페이지가 모자라 남는 버튼을 버려요(`distributeTiles: no page available`). 칸 수 기준으로 페이지를 만들어 다시 나눠요. 미디어·밝기는 순정처럼 첫 페이지에 있어요.
+- **커버 퀵패널 편집 버튼**: 순정엔 커버 퀵패널 편집 화면이 없어요. 아래 줄(페이지 점 줄) 오른쪽에 편집 버튼을 넣고, 누르면 커버 화면 위에 편집 화면이 열려요.
+  - 위: 지금 버튼. 4×4칸 페이지로 보여주고 좌우로 넘겨요. 탭하면 빼고, 길게 눌러 끌면 순서를 바꿔요(좌우 끝에 대면 페이지가 넘어가요).
+  - 아래: 추가할 수 있는 버튼(메인 퀵패널 버튼 중 커버에서 쓸 수 있는 것 + 미디어·밝기). 탭하면 끝에 추가되고, 칸이 넘치면 다음 페이지로 가요.
+  - 완료: 커버 전용 호스트(`SubscreenQSHostAdapter#changeTilesByUser`)로 저장 / 초기화: 순정 기본 버튼.
+  - 순정 `setTiles`는 버튼 개수가 같으면 그냥 돌아가서 순서만 바뀐 게 안 보여요. 순서가 다르면 다시 그리게 했어요.
+- 페이지 점과 편집 버튼은 디스플레이 컷아웃(플립5 커버 카메라)과 겹치면 겹치지 않는 쪽으로 옮겨요.
+- `adb logcat -s QSGrid`: `cover qs hooks: N`, `cover edit button added`, `cover pages A -> B`, `cover editor opened`, `cover tiles saved`.
 
 ## 세로 화면 Now Bar 왼쪽 정렬
 

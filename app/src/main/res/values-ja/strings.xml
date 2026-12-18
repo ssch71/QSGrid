@@ -85,8 +85,8 @@
     <string name="phone_hidden_note" formatted="false">列数、最初のページのタイル数、パネル幅、再配置、Now Bar などのタブレット専用設定はスマートフォンでは非表示です。</string>
     <string name="spring_tablet_note" formatted="false">タブレットでのみ動作します。スマートフォンにはポップオーバーがありません。</string>
     <string name="spring_hidden_note" formatted="false">ポップオーバーの跳ねはタブレットでのみ動作するため、スマートフォンでは非表示です。</string>
-    <string name="cover_paging_title">カバー画面のクイックパネルをページ切り替えに</string>
-    <string name="cover_paging_summary">カバー画面でタイルが入りきらないとき、上下スクロールの代わりに左右にスワイプしてページを切り替えます。編集中はタイルを左右の端でしばらく止めると次のページに移動します。</string>
+    <string name="cover_paging_title">カバーのクイックパネルで入りきらないボタンを次のページへ</string>
+    <string name="cover_paging_summary">カバー画面のクイックパネルにボタンが入りきらないとき、消さずに次のページに表示します。</string>
     <string name="cover_edit_title">カバーのクイックパネルに編集ボタン</string>
-    <string name="cover_edit_summary">カバー画面のクイックパネルの下に編集ボタンを表示します。編集中は完了に変わります。</string>
+    <string name="cover_edit_summary">カバー画面のクイックパネルの下に編集ボタンを表示し、カバー画面でボタンの追加・削除・並べ替えができます。</string>
 </resources>

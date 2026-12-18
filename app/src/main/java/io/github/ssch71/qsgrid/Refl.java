@@ -109,6 +109,22 @@ final class Refl {
         }
     }
 
+    static void setBooleanField(Object o, String name, boolean v) {
+        try {
+            field(o.getClass(), name).setBoolean(o, v);
+        } catch (IllegalAccessException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    static boolean getStaticBooleanField(Class<?> c, String name) {
+        try {
+            return field(c, name).getBoolean(null);
+        } catch (IllegalAccessException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     static void setObjectField(Object o, String name, Object v) {
         try {
             field(o.getClass(), name).set(o, v);

@@ -117,9 +117,9 @@ public class Hook extends XposedModule {
         resOverrides = Prefs.parse(p.getString(Prefs.K_RES, Prefs.DEF_RES), cols, quick);
         methodOverrides = Prefs.parse(p.getString(Prefs.K_METHODS, Prefs.DEF_METHODS), cols, quick);
         nowBarLeft = p.getBoolean(Prefs.K_NOWBAR_LEFT, true);
-        CoverPager.enabled = p.getBoolean(Prefs.K_COVER_PAGING, true);
-        CoverPager.editButton = p.getBoolean(Prefs.K_COVER_EDIT, true);
-        CoverPager.invalidateDots();
+        CoverQs.pagingFix = p.getBoolean(Prefs.K_COVER_PAGING, true);
+        CoverQs.editButton = p.getBoolean(Prefs.K_COVER_EDIT, true);
+        CoverQs.onPrefs();
         AnimHook.onPrefs(p);
         log("cols=" + cols + " quick=" + quick + " wide=" + wide + " repack=" + repack + " nowBarLeft=" + nowBarLeft
                 + " res=" + resOverrides + " methods=" + methodOverrides);
@@ -151,7 +151,7 @@ public class Hook extends XposedModule {
             }
         }
         hookTopCustomizer(cl);
-        CoverPager.install(cl); // 플립 커버 퀵패널 (COVER 일 때만 동작)
+        CoverQs.install(cl); // 플립 커버 화면 퀵패널 (View 기반 Subscreen*)
         AnimHook.install();
         hookMethods(cl);
     }
