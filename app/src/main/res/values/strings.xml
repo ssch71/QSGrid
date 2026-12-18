@@ -90,4 +90,6 @@
     <string name="cover_paging_summary">When the cover screen quick panel has more buttons than fit, put the rest on the next page instead of dropping them.</string>
     <string name="cover_edit_title">Cover quick panel edit button</string>
     <string name="cover_edit_summary">Show an Edit button at the bottom of the cover screen quick panel to add, remove and reorder buttons right on the cover screen.</string>
+    <string name="cover_compose_title">(Experimental) Cover quick panel like the main screen</string>
+    <string name="cover_compose_summary">Replace the cover screen quick panel with the main screen quick panel (same look and editor). Reopen the cover quick panel after changing.</string>
 </resources>

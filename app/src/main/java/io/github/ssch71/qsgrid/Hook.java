@@ -120,6 +120,8 @@ public class Hook extends XposedModule {
         CoverQs.pagingFix = p.getBoolean(Prefs.K_COVER_PAGING, true);
         CoverQs.editButton = p.getBoolean(Prefs.K_COVER_EDIT, true);
         CoverQs.onPrefs();
+        CoverCompose.enabled = p.getBoolean(Prefs.K_COVER_COMPOSE, false);
+        CoverCompose.onPrefs();
         AnimHook.onPrefs(p);
         log("cols=" + cols + " quick=" + quick + " wide=" + wide + " repack=" + repack + " nowBarLeft=" + nowBarLeft
                 + " res=" + resOverrides + " methods=" + methodOverrides);
