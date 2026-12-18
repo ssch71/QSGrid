@@ -295,8 +295,9 @@ final class CoverQs {
         b.setOnClickListener(v -> CoverEditor.open(panel));
         RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, (int) (28 * dp));
-        lp.addRule(RelativeLayout.ALIGN_PARENT_END);
+        lp.addRule(RelativeLayout.ALIGN_PARENT_START); // 플립5/6 커버는 오른쪽 아래가 카메라라 왼쪽부터
         lp.addRule(RelativeLayout.CENTER_VERTICAL);
+        lp.setMarginStart((int) (6 * dp));
         lp.setMarginEnd((int) (6 * dp));
         footer.addView(b, lp);
         footer.setMinimumHeight((int) (34 * dp));
@@ -318,88 +319,136 @@ final class CoverQs {
     }
 
     /**
-     * 아래 줄이 디스플레이 컷아웃(플립5 커버 카메라)과 겹치면
-     * 페이지 점은 겹치지 않는 가장 넓은 구간 가운데로, 편집 버튼은 반대쪽 끝으로 옮김.
+     * 아래 줄이 화면 밖(플립5 커버는 카메라 부분이 DisplayShape 로 잘려 있음)이나 컷아웃에 걸리면
+     * 편집 버튼은 반대쪽 끝으로, 페이지 점은 보이는 구간 가운데로 옮김.
      */
     static void avoidCutout(View footer) {
-        if (!(footer instanceof ViewGroup)) return;
+        if (!(footer instanceof ViewGroup) || footer.getWidth() == 0) return;
         ViewGroup g = (ViewGroup) footer;
-        List<float[]> blocks = cutoutBlocks(footer);
         float dp = footer.getResources().getDisplayMetrics().density;
-        float lo = 0, hi = footer.getWidth();
-        List<float[]> free = freeSpans(blocks, lo, hi);
+        Visible vis = new Visible(footer);
         for (int i = 0; i < g.getChildCount(); i++) {
             View c = g.getChildAt(i);
             if (c.getWidth() == 0) continue;
+            float top = c.getTop(), bottom = c.getBottom();
             if (c instanceof TextView && buttons.containsValue(c)) {
-                // 버튼: 오른쪽이 막혔으면 왼쪽 끝으로
                 RelativeLayout.LayoutParams lp = (RelativeLayout.LayoutParams) c.getLayoutParams();
-                boolean endBlocked = overlaps(blocks, hi - c.getWidth() - 6 * dp, hi);
+                float m = 6 * dp, w = c.getWidth();
+                boolean endOk = vis.clear(footer.getWidth() - m - w, footer.getWidth() - m, top, bottom);
+                boolean startOk = vis.clear(m, m + w, top, bottom);
                 boolean atEnd = lp.getRule(RelativeLayout.ALIGN_PARENT_END) != 0;
-                if (endBlocked == atEnd) {
-                    if (endBlocked) {
-                        lp.removeRule(RelativeLayout.ALIGN_PARENT_END);
-                        lp.addRule(RelativeLayout.ALIGN_PARENT_START);
-                        lp.setMarginStart((int) (6 * dp));
-                    } else {
-                        lp.removeRule(RelativeLayout.ALIGN_PARENT_START);
-                        lp.addRule(RelativeLayout.ALIGN_PARENT_END);
-                    }
+                // 화면 모양을 못 읽으면 플립5/6 커버(오른쪽 아래 카메라)에 맞춰 왼쪽에 둠
+                boolean wantEnd = vis.known() ? (endOk || !startOk) : false;
+                if (wantEnd != atEnd) {
+                    lp.removeRule(wantEnd ? RelativeLayout.ALIGN_PARENT_START : RelativeLayout.ALIGN_PARENT_END);
+                    lp.addRule(wantEnd ? RelativeLayout.ALIGN_PARENT_END : RelativeLayout.ALIGN_PARENT_START);
+                    lp.setMarginStart((int) m);
+                    lp.setMarginEnd((int) m);
                     c.setLayoutParams(lp);
+                    log("cover edit button -> " + (wantEnd ? "end" : "start") + " (endOk=" + endOk + " startOk=" + startOk + ")");
                 }
             } else {
-                // 페이지 점
-                float left = c.getLeft() - c.getTranslationX(), right = left + c.getWidth();
-                if (!overlaps(blocks, left, right)) {
+                // 페이지 점: 보이는 가장 넓은 구간 가운데 (편집 버튼 자리는 뺌)
+                float left = c.getLeft(), right = c.getRight();
+                float[] span = vis.widestSpan(top, bottom, buttonBounds(g), footer.getWidth());
+                if (span == null || span[1] - span[0] < c.getWidth()) {
                     c.setTranslationX(0);
                     continue;
                 }
-                float[] best = null;
-                for (float[] f : free) {
-                    if (f[1] - f[0] < c.getWidth()) continue;
-                    if (best == null || f[1] - f[0] > best[1] - best[0]) best = f;
-                }
-                if (best != null) c.setTranslationX((best[0] + best[1]) / 2f - (left + right) / 2f);
+                float center = (left + right) / 2f;
+                float want = center - c.getWidth() / 2f >= span[0] && center + c.getWidth() / 2f <= span[1]
+                        ? center : (span[0] + span[1]) / 2f;
+                c.setTranslationX(want - center);
             }
         }
     }
 
-    private static boolean overlaps(List<float[]> blocks, float l, float r) {
-        for (float[] b : blocks) if (b[1] > l && b[0] < r) return true;
-        return false;
+    private static float[] buttonBounds(ViewGroup g) {
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View c = g.getChildAt(i);
+            if (c instanceof TextView && buttons.containsValue(c) && c.getVisibility() == View.VISIBLE) {
+                float pad = 8 * g.getResources().getDisplayMetrics().density;
+                return new float[]{c.getLeft() - pad, c.getRight() + pad};
+            }
+        }
+        return null;
     }
 
-    /** 이 뷰의 높이 범위와 겹치는 컷아웃의 가로 범위 (뷰 좌표) */
-    static List<float[]> cutoutBlocks(View v) {
-        List<float[]> out = new ArrayList<>();
-        try {
-            WindowInsets wi = v.getRootWindowInsets();
-            DisplayCutout dc = wi == null ? null : wi.getDisplayCutout();
-            if (dc == null) return out;
-            int[] loc = new int[2];
+    /** 화면에서 실제로 보이는 곳인지: DisplayShape(Android 14+) 안 + 컷아웃 밖 */
+    static final class Visible {
+        private final android.graphics.Region shape;
+        private final List<float[]> cut;
+        private final int[] loc = new int[2];
+        private final float step;
+
+        Visible(View v) {
             v.getLocationInWindow(loc);
-            float pad = 6 * v.getResources().getDisplayMetrics().density;
-            for (Rect b : dc.getBoundingRects()) {
-                float top = b.top - loc[1], bottom = b.bottom - loc[1];
-                if (bottom < 0 || top > v.getHeight()) continue;
-                out.add(new float[]{b.left - loc[0] - pad, b.right - loc[0] + pad});
+            step = 4 * v.getResources().getDisplayMetrics().density;
+            android.graphics.Region r = null;
+            List<float[]> cuts = new ArrayList<>();
+            try {
+                WindowInsets wi = v.getRootWindowInsets();
+                if (wi != null && android.os.Build.VERSION.SDK_INT >= 34) {
+                    android.view.DisplayShape ds = wi.getDisplayShape();
+                    if (ds != null) {
+                        android.graphics.Path path = ds.getPath();
+                        r = new android.graphics.Region();
+                        r.setPath(path, new android.graphics.Region(-100000, -100000, 100000, 100000));
+                        if (r.isEmpty()) r = null;
+                    }
+                }
+                DisplayCutout dc = wi == null ? null : wi.getDisplayCutout();
+                if (dc != null) {
+                    for (Rect b : dc.getBoundingRects()) {
+                        cuts.add(new float[]{b.left, b.top, b.right, b.bottom});
+                    }
+                }
+            } catch (Throwable t) {
+                log("cover display shape: " + t);
             }
-        } catch (Throwable ignored) {
+            shape = r;
+            cut = cuts;
         }
-        return out;
-    }
 
-    static List<float[]> freeSpans(List<float[]> blocks, float lo, float hi) {
-        List<float[]> sorted = new ArrayList<>(blocks);
-        sorted.sort((a, b) -> Float.compare(a[0], b[0]));
-        List<float[]> free = new ArrayList<>();
-        float start = lo;
-        for (float[] b : sorted) {
-            if (b[0] > start) free.add(new float[]{start, Math.min(b[0], hi)});
-            start = Math.max(start, b[1]);
+        /** 뷰 좌표 (x, y) 가 보이는 곳인지 */
+        boolean ok(float x, float y) {
+            float wx = x + loc[0], wy = y + loc[1];
+            if (shape != null && !shape.contains((int) wx, (int) wy)) return false;
+            for (float[] c : cut) {
+                if (wx >= c[0] && wx <= c[2] && wy >= c[1] && wy <= c[3]) return false;
+            }
+            return true;
         }
-        if (start < hi) free.add(new float[]{start, hi});
-        return free;
+
+        /** [l, r] x [t, b] 사각형이 모두 보이는지 (테두리 표본) */
+        boolean clear(float l, float r, float t, float b) {
+            for (float x = l; x <= r; x += step) {
+                if (!ok(x, t) || !ok(x, b) || !ok(x, (t + b) / 2f)) return false;
+            }
+            return ok(r, t) && ok(r, b);
+        }
+
+        boolean known() {
+            return shape != null || !cut.isEmpty();
+        }
+
+        /** 높이 [t, b] 줄, 가로 [0, width] 에서 보이는 가장 넓은 구간 (exclude 구간 제외) */
+        float[] widestSpan(float t, float b, float[] exclude, float width) {
+            float[] best = null;
+            float start = -1;
+            for (float x = 0; x <= width + step; x += step) {
+                boolean good = x <= width && ok(x, t) && ok(x, b) && ok(x, (t + b) / 2f)
+                        && (exclude == null || x < exclude[0] || x > exclude[1]);
+                if (good) {
+                    if (start < 0) start = x;
+                } else if (start >= 0) {
+                    float end = Math.min(x, width);
+                    if (best == null || end - start > best[1] - best[0]) best = new float[]{start, end};
+                    start = -1;
+                }
+            }
+            return best;
+        }
     }
 
     /* ---------- 컨트롤러 / 호스트 ---------- */

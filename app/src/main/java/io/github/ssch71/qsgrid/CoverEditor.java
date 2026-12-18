@@ -280,9 +280,40 @@ final class CoverEditor extends View {
     private final RectF gridArea = new RectF(), stripArea = new RectF(), doneBtn = new RectF(), resetBtn = new RectF();
     private float cellW, cellH, tileD, stripItemW;
 
+    private float usableBottom = -1;
+
+    /** 가로 전체가 보이는 가장 아래 y (플립5/6 커버는 오른쪽 아래가 카메라로 잘림) */
+    private float usableBottom() {
+        if (usableBottom >= 0) return usableBottom;
+        float w = getWidth(), h = getHeight();
+        CoverQs.Visible vis = new CoverQs.Visible(this);
+        float result = h;
+        if (vis.known()) {
+            float step = 4 * dp;
+            for (float y = h - 1; y > h * 0.5f; y -= step) {
+                boolean all = true;
+                for (float x = 12 * dp; x <= w - 12 * dp; x += step) {
+                    if (!vis.ok(x, y)) { all = false; break; }
+                }
+                if (all) { result = y; break; }
+            }
+        } else {
+            result = h * 0.8f; // 모양을 못 읽으면 아래 20% 비움
+        }
+        usableBottom = result;
+        CoverQs.log("cover editor usable bottom " + (int) result + "/" + (int) h);
+        return result;
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int ow, int oh) {
+        super.onSizeChanged(w, h, ow, oh);
+        usableBottom = -1;
+    }
+
     private void measureAreas() {
         dp = getResources().getDisplayMetrics().density;
-        float w = getWidth(), h = getHeight();
+        float w = getWidth(), h = usableBottom();
         float pad = 14 * dp;
         float header = 44 * dp;
         float strip = 84 * dp;
