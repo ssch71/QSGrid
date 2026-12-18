@@ -35,6 +35,10 @@ final class CoverStockEditor {
 
     static final int NO_LIMIT = 999;
 
+    /* 커버용 오브젝트 (내부 화면 편집기의 '추가할 수 있는 버튼'에 같이 보여줌) */
+    private static final String COVER_OBJECTS = "sub_media_panel,sub_brightness";
+    private static volatile boolean opening;
+
     private static volatile Object[] mainCtrlArgs, editResArgs;
     private static volatile WeakReference<Object> mainCtrl = new WeakReference<>(null);
     private static Constructor<?> mainCtrlCtor, editResCtor, mainViewCtor;
@@ -109,7 +113,34 @@ final class CoverStockEditor {
             log("cover stock editor hooks failed: " + t);
         }
         n += hookLimits(cl);
+        n += hookStockList();
         log("cover stock editor hooks: " + n);
+    }
+
+    /** 편집기를 여는 동안 sec_quick_settings_tiles_stock 에 미디어·밝기를 붙임 (그래야 순정 편집기가 타일로 만들어 목록에 넣음) */
+    private static int hookStockList() {
+        try {
+            Hooks.findAndHookMethod(android.content.res.Resources.class, "getString", int.class, new MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    if (!opening) return;
+                    try {
+                        android.content.res.Resources r = (android.content.res.Resources) param.thisObject;
+                        int id = (int) param.args[0];
+                        if (!"sec_quick_settings_tiles_stock".equals(r.getResourceEntryName(id))) return;
+                        Object v = param.getResult();
+                        if (v instanceof String && !((String) v).contains("sub_media_panel")) {
+                            param.setResult(v + "," + COVER_OBJECTS);
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+            return 1;
+        } catch (Throwable t) {
+            log("cover stock list hook failed: " + t);
+            return 0;
+        }
     }
 
     private static int hookLimits(ClassLoader cl) {
@@ -231,6 +262,16 @@ final class CoverStockEditor {
                 } catch (Throwable ignored) {
                 }
             }
+            // 순정은 화면 방향 고정용 더미 창(타입 2140)을 띄우는데, 커버 패널 창 컨텍스트(2017)로는
+            // 못 띄워서 터짐. 커버엔 방향 고정이 필요 없으니 이미 있는 것처럼 두고 창 관리자는 비움.
+            try {
+                Object helper = Refl.getObjectField(ctrl, "customizerWindowHelper");
+                Refl.setObjectField(helper, "windowRootView", new View(ctx));
+                Refl.setObjectField(helper, "mWindowManager", null);
+            } catch (Throwable t) {
+                log("cover stock editor window helper: " + t);
+                return;
+            }
             ours = new WeakReference<>(ctrl);
             ourPanel = new WeakReference<>(panel);
 
@@ -254,12 +295,19 @@ final class CoverStockEditor {
 
             Refl.callMethod(ctrl, "init");
             mainView.post(() -> {
+                opening = true;
                 try {
                     Refl.callMethod(ctrl, "show", (Object) null);
                     log("cover stock editor shown on display " + ctx.getDisplay().getDisplayId());
                 } catch (Throwable t) {
                     log("cover stock editor show failed: " + t);
+                    try {
+                        Refl.callMethod(ctrl, "close");
+                    } catch (Throwable ignored) {
+                    }
                     removeOverlay();
+                } finally {
+                    opening = false;
                 }
             });
         } catch (Throwable t) {
