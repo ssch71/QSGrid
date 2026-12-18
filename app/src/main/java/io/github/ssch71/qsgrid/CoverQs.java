@@ -34,7 +34,7 @@ import java.util.WeakHashMap;
  *   ("distributeTiles: no page available"). -> 칸 수 기준으로 페이지를 만들어 다시 나눔.
  * - SubscreenQsPanelControllerBase.setTiles: 타일 개수가 같으면 바로 return 해서 순서만 바뀐 건 반영 안 됨.
  * - SubscreenQSHostAdapter(커버 전용 QSHost): getSpecs / getTiles / changeTilesByUser / getDefaultTileList
- * - 순정에는 커버 퀵패널 편집 화면이 없음 -> 아래에 편집 버튼 + 내부 화면 순정 버튼 편집기(CoverStockEditor)
+ * - 순정에는 커버 퀵패널 편집 화면이 없음 -> 아래에 편집 버튼 + 내부 화면 편집과 같은 모양의 CoverEditor
  */
 final class CoverQs {
     static final String QP = "com.android.systemui.qp.";
@@ -82,7 +82,6 @@ final class CoverQs {
         n += hookController(cl);
         n += hookMainHost(cl);
         n += hookPagerFeel(cl);
-        CoverStockEditor.install(cl);
         log("cover qs hooks: " + n);
     }
 
@@ -259,7 +258,7 @@ final class CoverQs {
             Hooks.findAndHookMethod(c, "onDetachedFromWindow", new MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
-                    CoverStockEditor.close((View) param.thisObject);
+                    CoverEditor.close((View) param.thisObject, false);
                 }
             });
             n++;
@@ -293,7 +292,7 @@ final class CoverQs {
         bg.setCornerRadius(14 * dp);
         b.setBackground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(0x40FFFFFF), bg, null));
-        b.setOnClickListener(v -> CoverStockEditor.open(panel));
+        b.setOnClickListener(v -> CoverEditor.open(panel));
         RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, (int) (28 * dp));
         lp.addRule(RelativeLayout.ALIGN_PARENT_START); // 플립5/6 커버는 오른쪽 아래가 카메라라 왼쪽부터
@@ -487,6 +486,8 @@ final class CoverQs {
         static String available() { return pick("추가할 수 있는 버튼", "追加できるボタン", "可添加的按钮", "可新增的按鈕", "Available buttons"); }
         static String media() { return pick("미디어", "メディア", "媒体", "媒體", "Media"); }
         static String brightness() { return pick("밝기", "明るさ", "亮度", "亮度", "Brightness"); }
+        static String addItem() { return pick("항목 추가", "項目を追加", "添加项目", "新增項目", "Add items"); }
+        static String reorderHint() { return pick("순서를 변경하려면 길게 누르세요.", "順序を変更するには長押ししてください。", "长按可更改顺序。", "長按可變更順序。", "Touch and hold to change the order."); }
         static String hint() { return pick("눌러서 빼기 · 길게 눌러 옮기기", "タップで削除・長押しで移動", "点按移除 · 长按移动", "點按移除 · 長按移動", "Tap to remove · Hold to move"); }
     }
 }
