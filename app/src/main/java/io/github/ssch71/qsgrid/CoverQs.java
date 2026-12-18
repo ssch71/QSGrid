@@ -34,7 +34,7 @@ import java.util.WeakHashMap;
  *   ("distributeTiles: no page available"). -> 칸 수 기준으로 페이지를 만들어 다시 나눔.
  * - SubscreenQsPanelControllerBase.setTiles: 타일 개수가 같으면 바로 return 해서 순서만 바뀐 건 반영 안 됨.
  * - SubscreenQSHostAdapter(커버 전용 QSHost): getSpecs / getTiles / changeTilesByUser / getDefaultTileList
- * - 순정에는 커버 퀵패널 편집 화면이 없음 -> 아래에 편집 버튼 + CoverEditor
+ * - 순정에는 커버 퀵패널 편집 화면이 없음 -> 아래에 편집 버튼 + 내부 화면 순정 버튼 편집기(CoverStockEditor)
  */
 final class CoverQs {
     static final String QP = "com.android.systemui.qp.";
@@ -81,6 +81,8 @@ final class CoverQs {
         n += hookPanel(cl);
         n += hookController(cl);
         n += hookMainHost(cl);
+        n += hookPagerFeel(cl);
+        CoverStockEditor.install(cl);
         log("cover qs hooks: " + n);
     }
 
@@ -233,7 +235,6 @@ final class CoverQs {
             if (ind.getParent() instanceof View) {
                 View footer = (View) ind.getParent();
                 if (editButton || pages.size() > 1) footer.setVisibility(View.VISIBLE);
-                footer.post(() -> avoidCutout(footer));
             }
         } catch (Throwable t) {
             log("cover footer: " + t);
@@ -258,7 +259,7 @@ final class CoverQs {
             Hooks.findAndHookMethod(c, "onDetachedFromWindow", new MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
-                    CoverEditor.close((View) param.thisObject, false);
+                    CoverStockEditor.close((View) param.thisObject);
                 }
             });
             n++;
@@ -292,7 +293,7 @@ final class CoverQs {
         bg.setCornerRadius(14 * dp);
         b.setBackground(new android.graphics.drawable.RippleDrawable(
                 android.content.res.ColorStateList.valueOf(0x40FFFFFF), bg, null));
-        b.setOnClickListener(v -> CoverEditor.open(panel));
+        b.setOnClickListener(v -> CoverStockEditor.open(panel));
         RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, (int) (28 * dp));
         lp.addRule(RelativeLayout.ALIGN_PARENT_START); // 플립5/6 커버는 오른쪽 아래가 카메라라 왼쪽부터
@@ -304,7 +305,6 @@ final class CoverQs {
         footer.setVisibility(editButton ? View.VISIBLE : footer.getVisibility());
         b.setVisibility(editButton ? View.VISIBLE : View.GONE);
         buttons.put(panel, b);
-        footer.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> avoidCutout(footer));
         log("cover edit button added");
     }
 
@@ -318,136 +318,71 @@ final class CoverQs {
         }
     }
 
-    /**
-     * 아래 줄이 화면 밖(플립5 커버는 카메라 부분이 DisplayShape 로 잘려 있음)이나 컷아웃에 걸리면
-     * 편집 버튼은 반대쪽 끝으로, 페이지 점은 보이는 구간 가운데로 옮김.
-     */
-    static void avoidCutout(View footer) {
-        if (!(footer instanceof ViewGroup) || footer.getWidth() == 0) return;
-        ViewGroup g = (ViewGroup) footer;
-        float dp = footer.getResources().getDisplayMetrics().density;
-        Visible vis = new Visible(footer);
-        for (int i = 0; i < g.getChildCount(); i++) {
-            View c = g.getChildAt(i);
-            if (c.getWidth() == 0) continue;
-            float top = c.getTop(), bottom = c.getBottom();
-            if (c instanceof TextView && buttons.containsValue(c)) {
-                RelativeLayout.LayoutParams lp = (RelativeLayout.LayoutParams) c.getLayoutParams();
-                float m = 6 * dp, w = c.getWidth();
-                boolean endOk = vis.clear(footer.getWidth() - m - w, footer.getWidth() - m, top, bottom);
-                boolean startOk = vis.clear(m, m + w, top, bottom);
-                boolean atEnd = lp.getRule(RelativeLayout.ALIGN_PARENT_END) != 0;
-                // 화면 모양을 못 읽으면 플립5/6 커버(오른쪽 아래 카메라)에 맞춰 왼쪽에 둠
-                boolean wantEnd = vis.known() ? (endOk || !startOk) : false;
-                if (wantEnd != atEnd) {
-                    lp.removeRule(wantEnd ? RelativeLayout.ALIGN_PARENT_START : RelativeLayout.ALIGN_PARENT_END);
-                    lp.addRule(wantEnd ? RelativeLayout.ALIGN_PARENT_END : RelativeLayout.ALIGN_PARENT_START);
-                    lp.setMarginStart((int) m);
-                    lp.setMarginEnd((int) m);
-                    c.setLayoutParams(lp);
-                    log("cover edit button -> " + (wantEnd ? "end" : "start") + " (endOk=" + endOk + " startOk=" + startOk + ")");
-                }
-            } else {
-                // 페이지 점: 보이는 가장 넓은 구간 가운데 (편집 버튼 자리는 뺌)
-                float left = c.getLeft(), right = c.getRight();
-                float[] span = vis.widestSpan(top, bottom, buttonBounds(g), footer.getWidth());
-                if (span == null || span[1] - span[0] < c.getWidth()) {
-                    c.setTranslationX(0);
-                    continue;
-                }
-                float center = (left + right) / 2f;
-                float want = center - c.getWidth() / 2f >= span[0] && center + c.getWidth() / 2f <= span[1]
-                        ? center : (span[0] + span[1]) / 2f;
-                c.setTranslationX(want - center);
+    /* ---------- 페이지 넘김 조작감 ---------- */
+    private static int hookPagerFeel(ClassLoader cl) {
+        int n = 0;
+        try {
+            Class<?> paged = Refl.findClass(PAGED, cl);
+            Class<?> vp = paged.getSuperclass(); // androidx ViewPager
+            // 더 짧게 밀거나 살짝 튕겨도 넘어가게
+            for (java.lang.reflect.Constructor<?> k : paged.getDeclaredConstructors()) {
+                Hooks.hookMethod(k, new MethodHook() {
+                    @Override
+                    protected void afterHookedMethod(MethodHookParam param) {
+                        try {
+                            Object v = param.thisObject;
+                            float dp = ((View) v).getResources().getDisplayMetrics().density;
+                            Refl.setIntField(v, "mFlingDistance", (int) (8 * dp));
+                            Refl.setIntField(v, "mMinimumVelocity", (int) (150 * dp));
+                            Refl.setIntField(v, "mTouchSlop", (int) (Refl.getIntField(v, "mTouchSlop") * 0.6f));
+                        } catch (Throwable t) {
+                            log("cover pager feel: " + t);
+                        }
+                    }
+                });
+                n++;
             }
+            // 페이지가 여러 개면 좌우는 페이지만 (끝에서 알림 화면으로 넘어가지 않게), 세로는 순정대로
+            MethodHook guard = new MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (!paged.isInstance(param.thisObject)) return;
+                    guardTouch((ViewGroup) param.thisObject, (android.view.MotionEvent) param.args[0]);
+                }
+            };
+            Hooks.findAndHookMethod(vp, "onInterceptTouchEvent", android.view.MotionEvent.class, guard);
+            Hooks.findAndHookMethod(vp, "onTouchEvent", android.view.MotionEvent.class, guard);
+            n += 2;
+        } catch (Throwable t) {
+            log("cover pager feel hook failed: " + t);
         }
+        return n;
     }
 
-    private static float[] buttonBounds(ViewGroup g) {
-        for (int i = 0; i < g.getChildCount(); i++) {
-            View c = g.getChildAt(i);
-            if (c instanceof TextView && buttons.containsValue(c) && c.getVisibility() == View.VISIBLE) {
-                float pad = 8 * g.getResources().getDisplayMetrics().density;
-                return new float[]{c.getLeft() - pad, c.getRight() + pad};
-            }
-        }
-        return null;
-    }
+    private static float gDownX, gDownY;
+    private static boolean gDecided;
 
-    /** 화면에서 실제로 보이는 곳인지: DisplayShape(Android 14+) 안 + 컷아웃 밖 */
-    static final class Visible {
-        private final android.graphics.Region shape;
-        private final List<float[]> cut;
-        private final int[] loc = new int[2];
-        private final float step;
-
-        Visible(View v) {
-            v.getLocationInWindow(loc);
-            step = 4 * v.getResources().getDisplayMetrics().density;
-            android.graphics.Region r = null;
-            List<float[]> cuts = new ArrayList<>();
-            try {
-                WindowInsets wi = v.getRootWindowInsets();
-                if (wi != null && android.os.Build.VERSION.SDK_INT >= 34) {
-                    android.view.DisplayShape ds = wi.getDisplayShape();
-                    if (ds != null) {
-                        android.graphics.Path path = ds.getPath();
-                        r = new android.graphics.Region();
-                        r.setPath(path, new android.graphics.Region(-100000, -100000, 100000, 100000));
-                        if (r.isEmpty()) r = null;
-                    }
-                }
-                DisplayCutout dc = wi == null ? null : wi.getDisplayCutout();
-                if (dc != null) {
-                    for (Rect b : dc.getBoundingRects()) {
-                        cuts.add(new float[]{b.left, b.top, b.right, b.bottom});
-                    }
-                }
-            } catch (Throwable t) {
-                log("cover display shape: " + t);
-            }
-            shape = r;
-            cut = cuts;
-        }
-
-        /** 뷰 좌표 (x, y) 가 보이는 곳인지 */
-        boolean ok(float x, float y) {
-            float wx = x + loc[0], wy = y + loc[1];
-            if (shape != null && !shape.contains((int) wx, (int) wy)) return false;
-            for (float[] c : cut) {
-                if (wx >= c[0] && wx <= c[2] && wy >= c[1] && wy <= c[3]) return false;
-            }
-            return true;
-        }
-
-        /** [l, r] x [t, b] 사각형이 모두 보이는지 (테두리 표본) */
-        boolean clear(float l, float r, float t, float b) {
-            for (float x = l; x <= r; x += step) {
-                if (!ok(x, t) || !ok(x, b) || !ok(x, (t + b) / 2f)) return false;
-            }
-            return ok(r, t) && ok(r, b);
-        }
-
-        boolean known() {
-            return shape != null || !cut.isEmpty();
-        }
-
-        /** 높이 [t, b] 줄, 가로 [0, width] 에서 보이는 가장 넓은 구간 (exclude 구간 제외) */
-        float[] widestSpan(float t, float b, float[] exclude, float width) {
-            float[] best = null;
-            float start = -1;
-            for (float x = 0; x <= width + step; x += step) {
-                boolean good = x <= width && ok(x, t) && ok(x, b) && ok(x, (t + b) / 2f)
-                        && (exclude == null || x < exclude[0] || x > exclude[1]);
-                if (good) {
-                    if (start < 0) start = x;
-                } else if (start >= 0) {
-                    float end = Math.min(x, width);
-                    if (best == null || end - start > best[1] - best[0]) best = new float[]{start, end};
-                    start = -1;
-                }
-            }
-            return best;
+    private static void guardTouch(ViewGroup pager, android.view.MotionEvent ev) {
+        List<?> pages = (List<?>) Refl.getObjectField(pager, "mPages");
+        if (pages.size() <= 1 || pager.getParent() == null) return;
+        switch (ev.getActionMasked()) {
+            case android.view.MotionEvent.ACTION_DOWN:
+                gDownX = ev.getRawX();
+                gDownY = ev.getRawY();
+                gDecided = false;
+                pager.getParent().requestDisallowInterceptTouchEvent(true);
+                break;
+            case android.view.MotionEvent.ACTION_MOVE:
+                if (gDecided) break;
+                float dx = Math.abs(ev.getRawX() - gDownX), dy = Math.abs(ev.getRawY() - gDownY);
+                int slop = android.view.ViewConfiguration.get(pager.getContext()).getScaledTouchSlop();
+                if (Math.max(dx, dy) < slop / 2f) break;
+                gDecided = true;
+                // 세로면 부모(패널 닫기 등)에 돌려줌
+                pager.getParent().requestDisallowInterceptTouchEvent(dx >= dy);
+                break;
+            default:
+                break;
         }
     }
 

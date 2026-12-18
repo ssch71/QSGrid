@@ -50,13 +50,9 @@ Author: ssch71
 커버 화면 퀵패널은 메인 퀵패널(Compose)과 달리 View 기반(`com.android.systemui.qp.Subscreen*`)이에요. 폰 설정에 두 스위치가 있어요(둘 다 기본 켬).
 
 - **커버 퀵패널 칸이 넘치면 다음 페이지로**: 순정 `SubscreenPagedTileLayout.onMeasure`는 페이지 수를 "타일 개수 ÷ 16"으로 세는데 배치는 칸 수(미디어 3칸, 밝기 3~4칸)로 해서, 버튼이 많으면 페이지가 모자라 남는 버튼을 버려요(`distributeTiles: no page available`). 칸 수 기준으로 페이지를 만들어 다시 나눠요. 미디어·밝기는 순정처럼 첫 페이지에 있어요.
-- **커버 퀵패널 편집 버튼**: 순정엔 커버 퀵패널 편집 화면이 없어요. 아래 줄(페이지 점 줄) 오른쪽에 편집 버튼을 넣고, 누르면 커버 화면 위에 편집 화면이 열려요.
-  - 위: 지금 버튼. 4×4칸 페이지로 보여주고 좌우로 넘겨요. 탭하면 빼고, 길게 눌러 끌면 순서를 바꿔요(좌우 끝에 대면 페이지가 넘어가요).
-  - 아래: 추가할 수 있는 버튼(메인 퀵패널 버튼 중 커버에서 쓸 수 있는 것 + 미디어·밝기). 탭하면 끝에 추가되고, 칸이 넘치면 다음 페이지로 가요.
-  - 완료: 커버 전용 호스트(`SubscreenQSHostAdapter#changeTilesByUser`)로 저장 / 초기화: 순정 기본 버튼.
-  - 순정 `setTiles`는 버튼 개수가 같으면 그냥 돌아가서 순서만 바뀐 게 안 보여요. 순서가 다르면 다시 그리게 했어요.
-- 페이지 점과 편집 버튼은 디스플레이 컷아웃(플립5 커버 카메라)과 겹치면 겹치지 않는 쪽으로 옮겨요.
-- `adb logcat -s QSGrid`: `cover qs hooks: N`, `cover edit button added`, `cover pages A -> B`, `cover editor opened`, `cover tiles saved`.
+- **커버 퀵패널 편집 버튼**: 순정엔 커버 퀵패널 편집 화면이 없어요(레이아웃 `subscreen_customize_panel_content`만 남고 클래스는 빠짐). 아래 줄 왼쪽(플립5/6 커버는 오른쪽 아래가 카메라)에 편집 버튼을 넣고, 누르면 **내부 화면 순정 버튼 편집기**(`QSCMainViewController` → `QSTileCustomizerController`)를 커버 디스플레이 컨텍스트와 커버 호스트(`SubscreenQSHostAdapter`)로 하나 더 만들어 커버에 띄워요. 드래그·초기화·저장은 순정 그대로이고, 커버일 때만 위 칸을 4×4(넘치면 페이지)로, 개수 제한(정확히 N개)은 풀었어요.
+- **페이지 넘김 조작감**: 페이지가 여러 개면 좌우 스와이프는 페이지만 넘기고(끝에서 알림 화면으로 넘어가지 않음), 세로는 순정대로 패널에 넘겨요. 더 짧게 밀거나 살짝 튕겨도 넘어가요.
+- `adb logcat -s QSGrid`: `cover qs hooks: N`, `cover edit button added`, `cover pages A -> B`, `cover stock editor shown on display N`, `cover customizer done: saved`.
 
 ## 세로 화면 Now Bar 왼쪽 정렬
 
