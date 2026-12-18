@@ -83,7 +83,6 @@ final class CoverQs {
         n += hookMainHost(cl);
         n += hookPagerFeel(cl);
         CoverStockEditor.install(cl);
-        CoverCompose.install(cl);
         log("cover qs hooks: " + n);
     }
 

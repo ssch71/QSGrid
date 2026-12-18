@@ -89,6 +89,4 @@
     <string name="cover_paging_summary">外螢幕快速面板按鈕放不下時，不捨棄，放到下一頁。</string>
     <string name="cover_edit_title">外螢幕快速面板編輯按鈕</string>
     <string name="cover_edit_summary">在外螢幕快速面板底部顯示編輯按鈕，可直接在外螢幕新增、移除和排序按鈕。</string>
-    <string name="cover_compose_title">(實驗) 外螢幕快速面板與主螢幕相同</string>
-    <string name="cover_compose_summary">將外螢幕快速面板替換為主螢幕快速面板(相同外觀和編輯畫面)。變更後請重新開啟外螢幕快速面板。</string>
 </resources>

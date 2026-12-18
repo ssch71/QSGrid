@@ -89,6 +89,4 @@
     <string name="cover_paging_summary">커버 화면 퀵패널에 버튼이 칸보다 많으면 버리지 않고 다음 페이지로 넘겨요.</string>
     <string name="cover_edit_title">커버 퀵패널 편집 버튼</string>
     <string name="cover_edit_summary">커버 화면 퀵패널 아래에 편집 버튼을 보여줘요. 커버 화면에서 바로 버튼을 추가하고 빼고 순서를 바꿀 수 있어요.</string>
-    <string name="cover_compose_title">(실험) 커버 퀵패널을 내부 화면처럼</string>
-    <string name="cover_compose_summary">커버 화면 퀵패널을 내부 화면 퀵패널(같은 모양, 같은 편집 화면)로 바꿔요. 바꾼 뒤 커버 퀵패널을 다시 열어 주세요.</string>
 </resources>

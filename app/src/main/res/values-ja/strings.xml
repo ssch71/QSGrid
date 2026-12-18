@@ -89,6 +89,4 @@
     <string name="cover_paging_summary">カバー画面のクイックパネルにボタンが入りきらないとき、消さずに次のページに表示します。</string>
     <string name="cover_edit_title">カバーのクイックパネルに編集ボタン</string>
     <string name="cover_edit_summary">カバー画面のクイックパネルの下に編集ボタンを表示し、カバー画面でボタンの追加・削除・並べ替えができます。</string>
-    <string name="cover_compose_title">(試験) カバーのクイックパネルをメイン画面と同じに</string>
-    <string name="cover_compose_summary">カバー画面のクイックパネルをメイン画面のクイックパネル(同じ見た目・同じ編集画面)に置き換えます。変更後はカバーのクイックパネルを開き直してください。</string>
 </resources>

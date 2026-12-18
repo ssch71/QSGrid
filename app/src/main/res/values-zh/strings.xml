@@ -89,6 +89,4 @@
     <string name="cover_paging_summary">外屏快捷面板按钮放不下时，不丢弃，放到下一页。</string>
     <string name="cover_edit_title">外屏快捷面板编辑按钮</string>
     <string name="cover_edit_summary">在外屏快捷面板底部显示编辑按钮，可直接在外屏添加、移除和排序按钮。</string>
-    <string name="cover_compose_title">(实验) 外屏快捷面板与主屏相同</string>
-    <string name="cover_compose_summary">将外屏快捷面板替换为主屏快捷面板(相同外观和编辑界面)。更改后请重新打开外屏快捷面板。</string>
 </resources>
