@@ -67,11 +67,14 @@ final class CoverPager {
     private static final ThreadLocal<Boolean> capturing = new ThreadLocal<>();
 
     private static volatile WeakReference<View> viewRef = new WeakReference<>(null);
+    /* 점·버튼을 그릴 뷰. AndroidComposeView 는 ViewGroup 오버레이를 안 그려서 바깥 ComposeView 에 그림 */
+    private static volatile WeakReference<View> hostRef = new WeakReference<>(null);
     private static volatile WeakReference<Object> scrollRef = new WeakReference<>(null);
     private static volatile WeakReference<Object> gridRef = new WeakReference<>(null);
     private static volatile WeakReference<Object> vmRef = new WeakReference<>(null);
 
     private static final Handler main = new Handler(Looper.getMainLooper());
+    private static volatile boolean panelErrLogged;
 
     private CoverPager() {}
 
@@ -126,7 +129,10 @@ final class CoverPager {
                             capturing.set(Boolean.TRUE);
                             param.setObjectExtra("cover", Boolean.TRUE);
                         } catch (Throwable t) {
-                            if (Hook.debug) log("cover panel: " + t);
+                            if (!panelErrLogged) {
+                                panelErrLogged = true;
+                                log("cover panel hook error: " + t);
+                            }
                         }
                     }
 
@@ -387,7 +393,10 @@ final class CoverPager {
                         boolean horizontal = Math.abs(dx) > Math.abs(dy) * 1.2f;
                         // 편집 중에는 타일 끌기와 헷갈리지 않게 빠른 플링만 페이지로
                         boolean quick = !isEditing() || dt < 180;
-                        if (p != null && p.count > 1 && horizontal && quick && !isDragging()) {
+                        int dir = dx < 0 ? 1 : -1;
+                        boolean inRange = p != null && p.current + dir >= 0 && p.current + dir < p.count;
+                        // 첫/마지막 페이지에서 바깥으로 밀면 순정(알림 화면 전환)에 맡김
+                        if (p != null && p.count > 1 && horizontal && quick && inRange && !isDragging()) {
                             mode = PAGE;
                             MotionEvent c = MotionEvent.obtain(ev);
                             c.setAction(MotionEvent.ACTION_CANCEL);
@@ -512,26 +521,31 @@ final class CoverPager {
     private static final Dots dots = new Dots();
 
     private static void attach(View v) {
-        View old = viewRef.get();
-        if (old != null) {
+        View oldHost = hostRef.get();
+        if (oldHost != null) {
             try {
-                old.getOverlay().remove(dots);
+                oldHost.getOverlay().remove(dots);
+                oldHost.getViewTreeObserver().removeOnPreDrawListener(dots);
             } catch (Throwable ignored) {
             }
         }
         viewRef = new WeakReference<>(v);
         v.post(() -> {
             try {
-                dots.setBounds(0, 0, v.getWidth(), v.getHeight());
-                v.getOverlay().add(dots);
-                v.getViewTreeObserver().addOnPreDrawListener(dots);
-                v.addOnLayoutChangeListener((vv, l, t, r, b, ol, ot, or, ob) ->
+                View host = v.getParent() instanceof android.view.ViewGroup ? (View) v.getParent() : v;
+                hostRef = new WeakReference<>(host);
+                dots.setBounds(0, 0, host.getWidth(), host.getHeight());
+                host.getOverlay().add(dots);
+                host.getViewTreeObserver().addOnPreDrawListener(dots);
+                host.addOnLayoutChangeListener((vv, l, t, r, b, ol, ot, or, ob) ->
                         dots.setBounds(0, 0, r - l, b - t));
+                host.invalidate();
+                log("cover panel attached: view=" + v.getClass().getSimpleName()
+                        + " host=" + host.getClass().getSimpleName() + " " + host.getWidth() + "x" + host.getHeight());
             } catch (Throwable t) {
                 log("cover dots attach failed: " + t);
             }
         });
-        log("cover panel view attached");
     }
 
     static void invalidateDots() {
@@ -545,11 +559,16 @@ final class CoverPager {
         private final android.graphics.RectF btn = new android.graphics.RectF();
         private volatile boolean btnVisible, pressed;
         private int lastCount = -1, lastCur = -1;
+        private boolean loggedDraw;
         private boolean lastEdit;
 
         boolean hitButton(float x, float y) {
             if (!btnVisible) return false;
             View v = viewRef.get();
+            if (v != null && v != hostRef.get()) {
+                x += v.getLeft();
+                y += v.getTop();
+            }
             float slop = v == null ? 0 : 6 * v.getResources().getDisplayMetrics().density;
             return x >= btn.left - slop && x <= btn.right + slop && y >= btn.top - slop && y <= btn.bottom + slop;
         }
@@ -577,12 +596,16 @@ final class CoverPager {
 
         @Override
         public void draw(Canvas canvas) {
-            View v = viewRef.get();
+            View v = hostRef.get();
             btnVisible = false;
             if (v == null) return;
             Pages p = enabled ? pages() : null;
             int count = p == null ? 0 : p.count;
             boolean showBtn = editButton && vmRef.get() != null;
+            if (!loggedDraw) {
+                loggedDraw = true;
+                log("cover overlay draw: pages=" + count + " button=" + showBtn);
+            }
             if (count <= 1 && !showBtn) return;
 
             float dp = v.getResources().getDisplayMetrics().density;
