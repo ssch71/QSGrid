@@ -101,11 +101,14 @@ final class CoverStockEditor {
                 });
                 n++;
             }
-            // 닫히면 커버 위 오버레이도 치움
+            // 커버 편집기 닫기: 순정 close() 는 메인 퀵패널 transitionAnimator 를 써서 커버에선 NPE.
+            // 같은 정리를 직접 하고 순정은 건너뜀.
             Hooks.hookAllMethods(mc, "close", new MethodHook() {
                 @Override
-                protected void afterHookedMethod(MethodHookParam param) {
-                    if (param.thisObject == ours.get()) removeOverlay();
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (param.thisObject != ours.get()) return;
+                    closeOurs(param.thisObject);
+                    param.setResult(null);
                 }
             });
             n++;
@@ -276,17 +279,31 @@ final class CoverStockEditor {
             ourPanel = new WeakReference<>(panel);
 
             // 커버 창 전체를 덮는 자리
-            ViewGroup root = null;
-            for (android.view.ViewParent p = panel.getParent(); p instanceof ViewGroup; p = p.getParent()) {
-                if (p instanceof FrameLayout) root = (ViewGroup) p;
+            // 창 맨 바깥에 붙여야 알림 화면 전환(좌우) 컨테이너에 같이 끌려가지 않음
+            ViewGroup root = panel.getRootView() instanceof ViewGroup ? (ViewGroup) panel.getRootView() : null;
+            if (root == null) {
+                for (android.view.ViewParent p = panel.getParent(); p instanceof ViewGroup; p = p.getParent()) {
+                    if (p instanceof FrameLayout) root = (ViewGroup) p;
+                }
             }
             if (root == null) {
                 log("cover stock editor: no root");
                 ours = new WeakReference<>(null);
                 return;
             }
-            FrameLayout box = new FrameLayout(ctx);
+            FrameLayout box = new FrameLayout(ctx) {
+                @Override
+                public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+                    // 편집 중엔 위쪽(패널 닫기·알림 전환)이 터치를 가로채지 못하게
+                    if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN && getParent() != null) {
+                        getParent().requestDisallowInterceptTouchEvent(true);
+                    }
+                    super.dispatchTouchEvent(ev);
+                    return true;
+                }
+            };
             box.setClickable(true);
+            box.setBackgroundColor(0xF2121212); // 뒤 퀵패널이 비치지 않게
             box.addView(mainView, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             root.addView(box, new ViewGroup.LayoutParams(
@@ -314,6 +331,43 @@ final class CoverStockEditor {
             log("cover stock editor open failed: " + t);
             removeOverlay();
         }
+    }
+
+    private static void closeOurs(Object ctrl) {
+        try {
+            if (!Refl.getBooleanField(ctrl, "isShown")) {
+                removeOverlay();
+                return;
+            }
+            Refl.setBooleanField(ctrl, "isShown", false);
+            Object res = Refl.getObjectField(ctrl, "editResources");
+            Refl.setBooleanField(res, "isCurrentTopEdit", false);
+            Refl.setObjectField(res, "tileTopAdapter", null);
+            try {
+                Object repo = Refl.callMethod(ctrl, "getViewControllerRepo");
+                Object[] vcs = (Object[]) Refl.getObjectField(repo, "viewControllers");
+                java.util.Arrays.fill(vcs, null);
+            } catch (Throwable ignored) {
+            }
+            ((ViewGroup) Refl.getObjectField(ctrl, "primeContainer")).removeAllViews();
+            ((ViewGroup) Refl.getObjectField(ctrl, "subContainer")).removeAllViews();
+            ((View) Refl.getObjectField(ctrl, "mView")).setVisibility(View.GONE);
+            // 편집 중 표시 해제 (show 애니메이션 시작 때 켜짐)
+            try {
+                ClassLoader cl = ctrl.getClass().getClassLoader();
+                Class<?> dep = Class.forName("com.android.systemui.Dependency", false, cl);
+                Object d = Refl.getStaticObjectField(dep, "sDependency");
+                Class<?> amb = Class.forName("com.android.systemui.statusbar.notification.stack.AmbientState", false, cl);
+                Object a = Refl.callMethod(d, "getDependencyInner", amb);
+                if (a != null) Refl.setBooleanField(a, "mQsEditMode", false);
+            } catch (Throwable t) {
+                log("cover editor ambient: " + t);
+            }
+            log("cover stock editor closed");
+        } catch (Throwable t) {
+            log("cover stock editor close: " + t);
+        }
+        removeOverlay();
     }
 
     static void close(View panel) {
