@@ -55,6 +55,8 @@ Author: ssch71
   - 버튼마다 − 배지(누르면 빼기), 미디어·밝기는 넓은 오브젝트, 길게 눌러 끌면 순서(좌우 끝에 대면 페이지)
   - 내부 화면처럼 한 장에 세로 스크롤, 끄는 중 위/아래 끝에 대면 그쪽으로 스크롤
   - 크기 조절 (줄×칸, 내부 화면처럼): 오른쪽 아래 손잡이를 오른쪽·아래로 끌어요. 일반 버튼 1×1~1×4·2×2~2×4, 미디어 1×2~1×4·2×2~2×4, 밝기는 가로 1×2~1×4 또는 아래로 끌면 세로 막대 2×1~4×1. 넓은 버튼은 연한 알약 위에 동그라미 아이콘 + 이름·상태(내부 화면과 같은 모양). 크기는 `Settings.Secure qsgrid_cover_spans`(`spec:칸x줄`)에 저장하고, 배치는 `layoutTileRecords`를 대신해 빈 칸부터 채워요. 세로 밝기는 순정 가로 막대를 -90도 돌려 넣은 거예요.
+  - 미디어를 2줄로 키우면 순정 커버 미디어(알약용, 2줄에선 글자가 잘림) 대신 내부 화면 같은 플레이어(곡 이름·진행 막대·이전/재생/다음)를 보여줘요. 재생 중인 게 없으면 순정("마지막 곡 재생").
+- **커버 알림에 음악 플레이어** (스위치): 커버 알림은 `SubscreenNotificationController.shouldFilterOut`에서 미디어 알림을 빼서 플레이어가 안 나와요. 알림 목록(`notification_list_recyclerview`) 위에 플레이어 카드를 얹고 목록 위 여백을 카드만큼 늘려 맨 위 알림과 같이 스크롤되게 해요. 재생 정보는 `MediaSessionManager` 활성 세션에서 직접 읽어서 순정 미디어(`SecMediaHost`)는 건드리지 않아요.
   - 아래 "⊕ 항목 추가" → 추가할 수 있는 항목 목록, 누르면 끝에 추가하고 그 페이지로
   - 완료: 커버 호스트(`SubscreenQSHostAdapter#changeTilesByUser`)로 저장 후 패널을 다시 그림
 - `adb logcat -s QSGrid`: `cover qs hooks: N`, `cover edit button added`, `cover pages A -> B`, `cover editor opened`, `cover tiles saved`, `cover panel refreshed`.

@@ -120,6 +120,7 @@ public class Hook extends XposedModule {
         CoverQs.pagingFix = p.getBoolean(Prefs.K_COVER_PAGING, true);
         CoverQs.editButton = p.getBoolean(Prefs.K_COVER_EDIT, true);
         CoverQs.onPrefs();
+        CoverMedia.notiPlayer = p.getBoolean(Prefs.K_COVER_NOTI_MEDIA, true);
         NotiBlurHook.unify = p.getBoolean(Prefs.K_NOTI_UNIFY, true);
         AnimHook.onPrefs(p);
         log("cols=" + cols + " quick=" + quick + " wide=" + wide + " repack=" + repack + " nowBarLeft=" + nowBarLeft
@@ -153,6 +154,7 @@ public class Hook extends XposedModule {
         }
         hookTopCustomizer(cl);
         CoverQs.install(cl); // 플립 커버 화면 퀵패널 (View 기반 Subscreen*)
+        CoverMedia.install(cl); // 커버 알림 음악 플레이어
         NotiBlurHook.install(cl); // "알림 더보기" 카드 배경 통일
         AnimHook.install();
         hookMethods(cl);

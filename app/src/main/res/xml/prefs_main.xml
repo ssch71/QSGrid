@@ -33,6 +33,12 @@
             android:summary="@string/cover_edit_summary"
             android:defaultValue="true"
             app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="cover_noti_media"
+            android:title="@string/cover_noti_media_title"
+            android:summary="@string/cover_noti_media_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
     <!-- 폰: 태블릿 전용 옵션이 숨겨졌다는 안내 -->

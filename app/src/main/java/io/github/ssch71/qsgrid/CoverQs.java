@@ -575,6 +575,13 @@ final class CoverQs {
                 counterRotate(content, 0f);
             }
         }
+        if (MEDIA.equals(spec)) {
+            try {
+                CoverMedia.styleTile(tv, rows > 1);
+            } catch (Throwable t) {
+                log("cover media tile: " + t);
+            }
+        }
         if (rows > 1 || vertical) {
             tv.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));

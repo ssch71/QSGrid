@@ -92,4 +92,6 @@
     <string name="cover_edit_summary">Show an Edit button at the bottom of the cover screen quick panel to add, remove and reorder buttons right on the cover screen.</string>
     <string name="noti_unify_title">Same background for all notifications</string>
     <string name="noti_unify_summary">Give the collapsed "More notifications" card and app-drawn custom notifications (like carrier data usage) the same blur and opacity as other notifications. Notifications with their own color are left as is.</string>
+    <string name="cover_noti_media_title">Music player in cover notifications</string>
+    <string name="cover_noti_media_summary">Show the music player at the top of the cover screen notification list, like on the main screen. A 2-row media button in the cover quick panel uses the same player.</string>
 </resources>
