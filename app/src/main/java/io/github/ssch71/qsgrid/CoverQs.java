@@ -108,6 +108,8 @@ final class CoverQs {
         }
     }
 
+    private static String lastOrder;
+
     static boolean isSpecial(String spec) {
         return MEDIA.equals(spec) || BRIGHTNESS.equals(spec);
     }
@@ -150,6 +152,19 @@ final class CoverQs {
         int[] rowsOf = new int[tiles.size()];
         for (int i = 0; i < rowsOf.length; i++) rowsOf[i] = storedRows(specOf(tiles.get(i)));
         int[][] place = pack(spans, rowsOf, cols);
+        try {
+            StringBuilder o = new StringBuilder();
+            for (int i = 0; i < place.length; i++) {
+                o.append(specOf(tiles.get(i))).append(':').append(spans[i]).append('x').append(rowsOf[i])
+                        .append('@').append(place[i][1]).append(',').append(place[i][2]).append(' ');
+            }
+            String os = o.toString();
+            if (!os.equals(lastOrder)) {
+                lastOrder = os;
+                log("cover order (loaded=" + spansLoaded + "): " + os);
+            }
+        } catch (Throwable ignored) {
+        }
         int count = 1;
         int contentRows = 1;
         for (int i = 0; i < place.length; i++) contentRows = Math.max(contentRows, place[i][2] + rowsOf[i]);
@@ -272,10 +287,12 @@ final class CoverQs {
     }
 
     static Integer storedSpan(String spec) {
+        if (!spansLoaded) loadSpans(appContext());
         return spec == null ? null : spans.get(spec);
     }
 
     static int storedRows(String spec) {
+        if (!spansLoaded) loadSpans(appContext());
         Integer r = spec == null ? null : rowSpans.get(spec);
         return r == null ? 1 : Math.max(1, Math.min(4, r));
     }

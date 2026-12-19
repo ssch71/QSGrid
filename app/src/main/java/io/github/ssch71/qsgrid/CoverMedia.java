@@ -100,7 +100,7 @@ final class CoverMedia {
         PlayerView p = new PlayerView(list.getContext(), false);
         p.setTag(TAG_HEADER);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                (int) (148 * dp), Gravity.TOP);
+                (int) (150 * dp), Gravity.TOP);
         lp.leftMargin = lp.rightMargin = (int) (12 * dp);
         parent.addView(p, parent.indexOfChild(list) + 1, lp);
         HeaderState st = new HeaderState();
@@ -304,161 +304,60 @@ final class CoverMedia {
         }
     }
 
-    /* ---------- 플레이어 화면 ---------- */
+    /* ---------- 플레이어 화면 (내부 화면 알림창 플레이어 모양, 직접 그림) ---------- */
 
-    static final class PlayerView extends FrameLayout {
-        private final boolean compactAllowed;
-        private final float dp;
-        private final ImageView art;
-        private final TextView app, title, elapsed, total;
-        private final SeekBar seek;
-        private final LinearLayout times;
-        private final Glyph prev, play, next;
+    static final class PlayerView extends View {
+        private static final int T_NONE = 0, T_CARD = 1, T_PREV = 2, T_PLAY = 3, T_NEXT = 4, T_LEFT = 5, T_RIGHT = 6, T_SEEK = 7;
+
+        private final boolean tile;
+        private final float dp, sp;
         private MediaController ctrl;
-        private boolean tracking;
-        private final Runnable tick = new Runnable() {
-            @Override
-            public void run() {
-                updateProgress();
-                if (isPlaying() && isAttachedToWindow()) postDelayed(this, 1000);
-            }
-        };
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.text.TextPaint text = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private final android.graphics.Matrix matrix = new android.graphics.Matrix();
 
-        PlayerView(Context ctx, boolean compactAllowed) {
+        // 곡 정보
+        private Bitmap art;
+        private android.graphics.BitmapShader artShader;
+        private int accent = 0xFFE8E8E8;
+        private String title = "";
+        private android.graphics.drawable.Drawable appIcon;
+        private String device = "";
+        private PlaybackState.CustomAction leftAction, rightAction;
+        private android.graphics.drawable.Drawable leftIcon, rightIcon;
+
+        // 배치
+        private boolean full;
+        private float padH, padV, topY, titleY, waveY, timeY, btnY, bs, x0, x1;
+        private final android.graphics.RectF[] hit = new android.graphics.RectF[8];
+
+        // 터치·애니메이션
+        private int pressed = T_NONE;
+        private float downX, downY, seekFrac = -1;
+        private float phase, amp = 0.35f;
+        private long lastFrame;
+        private final int slop;
+
+        PlayerView(Context ctx, boolean tile) {
             super(ctx);
-            this.compactAllowed = compactAllowed;
+            this.tile = tile;
             dp = ctx.getResources().getDisplayMetrics().density;
+            sp = ctx.getResources().getDisplayMetrics().scaledDensity;
+            slop = android.view.ViewConfiguration.get(ctx).getScaledTouchSlop();
+            for (int i = 0; i < hit.length; i++) hit[i] = new android.graphics.RectF();
+            text.setTypeface(android.graphics.Typeface.create("sec", android.graphics.Typeface.NORMAL));
             setClipToOutline(true);
             setOutlineProvider(new ViewOutlineProvider() {
                 @Override
                 public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(),
-                            Math.min(view.getHeight() / 2f, 30 * dp));
-                }
-            });
-            setBackgroundColor(0xFF2A2A2E);
-
-            art = new ImageView(ctx);
-            art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            addView(art, new LayoutParams(-1, -1));
-            View scrim = new View(ctx);
-            scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{0x66000000, 0x80000000, 0xB3000000}));
-            addView(scrim, new LayoutParams(-1, -1));
-
-            LinearLayout col = new LinearLayout(ctx);
-            col.setOrientation(LinearLayout.VERTICAL);
-            int padH = (int) (18 * dp), padV = (int) (12 * dp);
-            col.setPadding(padH, padV, padH, padV);
-            addView(col, new LayoutParams(-1, -1));
-
-            app = text(ctx, 11, false, 0xE6FFFFFF);
-            col.addView(app, new LinearLayout.LayoutParams(-1, -2));
-
-            title = text(ctx, 14, true, 0xFFFFFFFF);
-            title.setGravity(Gravity.CENTER_HORIZONTAL);
-            title.setEllipsize(TextUtils.TruncateAt.MARQUEE);
-            title.setMarqueeRepeatLimit(-1);
-            title.setSelected(true);
-            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, 0, 1f);
-            col.addView(title, tl);
-            title.setGravity(Gravity.CENTER);
-
-            seek = new SeekBar(ctx);
-            seek.setMax(1000);
-            seek.setSplitTrack(false);
-            seek.setPadding((int) (6 * dp), 0, (int) (6 * dp), 0);
-            GradientDrawable track = round(0x4DFFFFFF, 2 * dp);
-            GradientDrawable fill = round(0xFFFFFFFF, 2 * dp);
-            LayerDrawable prog = new LayerDrawable(new android.graphics.drawable.Drawable[]{
-                    track, new ClipDrawable(fill, Gravity.START, ClipDrawable.HORIZONTAL)});
-            prog.setId(0, android.R.id.background);
-            prog.setId(1, android.R.id.progress);
-            seek.setProgressDrawable(prog);
-            seek.setMinHeight((int) (4 * dp));
-            seek.setMaxHeight((int) (4 * dp));
-            GradientDrawable thumb = new GradientDrawable();
-            thumb.setShape(GradientDrawable.OVAL);
-            thumb.setColor(0xFFFFFFFF);
-            thumb.setSize((int) (12 * dp), (int) (12 * dp));
-            seek.setThumb(thumb);
-            seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-                @Override
-                public void onProgressChanged(SeekBar s, int v, boolean user) {
-                    if (user) elapsed.setText(fmt(v * duration() / 1000));
-                }
-
-                @Override
-                public void onStartTrackingTouch(SeekBar s) {
-                    tracking = true;
-                    getParent().requestDisallowInterceptTouchEvent(true);
-                }
-
-                @Override
-                public void onStopTrackingTouch(SeekBar s) {
-                    tracking = false;
-                    if (ctrl != null && duration() > 0) ctrl.getTransportControls().seekTo(s.getProgress() * duration() / 1000);
-                }
-            });
-            col.addView(seek, new LinearLayout.LayoutParams(-1, (int) (20 * dp)));
-
-            times = new LinearLayout(ctx);
-            elapsed = text(ctx, 10, false, 0xCCFFFFFF);
-            total = text(ctx, 10, false, 0xCCFFFFFF);
-            total.setGravity(Gravity.END);
-            times.addView(elapsed, new LinearLayout.LayoutParams(0, -2, 1f));
-            times.addView(total, new LinearLayout.LayoutParams(0, -2, 1f));
-            times.setPadding((int) (4 * dp), 0, (int) (4 * dp), 0);
-            col.addView(times, new LinearLayout.LayoutParams(-1, -2));
-
-            LinearLayout btns = new LinearLayout(ctx);
-            btns.setGravity(Gravity.CENTER);
-            prev = new Glyph(ctx, Glyph.PREV);
-            play = new Glyph(ctx, Glyph.PLAY);
-            next = new Glyph(ctx, Glyph.NEXT);
-            int bs = (int) (40 * dp), gapB = (int) (14 * dp);
-            for (Glyph g : new Glyph[]{prev, play, next}) {
-                LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(bs, bs);
-                bl.leftMargin = bl.rightMargin = gapB / 2;
-                btns.addView(g, bl);
-            }
-            col.addView(btns, new LinearLayout.LayoutParams(-1, -2));
-
-            prev.setOnClickListener(v -> {
-                if (ctrl != null) ctrl.getTransportControls().skipToPrevious();
-            });
-            next.setOnClickListener(v -> {
-                if (ctrl != null) ctrl.getTransportControls().skipToNext();
-            });
-            play.setOnClickListener(v -> {
-                if (ctrl == null) return;
-                if (isPlaying()) ctrl.getTransportControls().pause();
-                else ctrl.getTransportControls().play();
-            });
-            setOnClickListener(v -> {
-                try {
-                    PendingIntent pi = ctrl != null ? ctrl.getSessionActivity() : null;
-                    if (pi != null) pi.send();
-                } catch (Throwable ignored) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), radius());
                 }
             });
         }
 
-        private TextView text(Context ctx, int sp, boolean bold, int color) {
-            TextView t = new TextView(ctx);
-            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-            t.setSingleLine(true);
-            t.setEllipsize(TextUtils.TruncateAt.END);
-            t.setTextColor(color);
-            t.setTypeface(android.graphics.Typeface.create("sec", bold ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL));
-            return t;
-        }
-
-        private static GradientDrawable round(int color, float r) {
-            GradientDrawable g = new GradientDrawable();
-            g.setColor(color);
-            g.setCornerRadius(r);
-            return g;
+        private float radius() {
+            return Math.min(getHeight() / 2f, (tile ? 26 : 30) * dp);
         }
 
         boolean hasMedia() {
@@ -477,83 +376,170 @@ final class CoverMedia {
         protected void onDetachedFromWindow() {
             super.onDetachedFromWindow();
             Watcher.get(getContext()).views.remove(this);
-            removeCallbacks(tick);
         }
 
+        /* 높이에 맞춰 줄 배치: 넉넉하면 출력 기기·시간까지, 작으면 제목·막대·버튼만 */
         @Override
         protected void onSizeChanged(int w, int h, int ow, int oh) {
             super.onSizeChanged(w, h, ow, oh);
             invalidateOutline();
-            // 작은 칸(퀵패널 2줄): 앱 이름·시간은 빼고 버튼만 조금 작게
-            if (compactAllowed) {
-                boolean small = h < 150 * dp;
-                int appVis = small ? GONE : VISIBLE;
-                if (app.getVisibility() != appVis || times.getVisibility() != appVis) {
-                    post(() -> {
-                        app.setVisibility(appVis);
-                        times.setVisibility(appVis);
-                        int bs = (int) ((small ? 34 : 40) * dp);
-                        for (Glyph g : new Glyph[]{prev, play, next}) {
-                            ViewGroup.LayoutParams l = g.getLayoutParams();
-                            l.width = l.height = bs;
-                            g.setLayoutParams(l);
-                        }
-                    });
-                }
-            }
+            full = h >= 132 * dp;
+            padH = (full ? 20 : 14) * dp;
+            padV = (full ? 14 : 9) * dp;
+            float topH = full ? 20 * dp : 0, titleH = (full ? 22 : 18) * dp, waveH = (full ? 26 : 20) * dp,
+                    timeH = full ? 12 * dp : 0;
+            float fixed = topH + titleH + waveH + timeH;
+            float left = h - 2 * padV - fixed;
+            bs = Math.max(24 * dp, Math.min(44 * dp, left * (full ? 0.82f : 0.9f)));
+            int gaps = full ? 4 : 2;
+            float gap = Math.max(0, (left - bs) / gaps);
+            float y = padV;
+            topY = y + topH / 2;
+            y += topH + (full ? gap : 0);
+            titleY = y + titleH / 2;
+            y += titleH + gap;
+            waveY = y + waveH * 0.62f;
+            y += waveH;
+            timeY = y + timeH / 2;
+            y += timeH + (full ? gap : 0);
+            btnY = Math.min(h - padV - bs / 2, y + gap + bs / 2);
+            x0 = padH + 4 * dp;
+            x1 = w - padH - 4 * dp;
+            updateShader();
         }
 
         void bind(MediaController c) {
             ctrl = c;
             if (getParent() instanceof ViewGroup) {
                 ViewGroup parent = (ViewGroup) getParent();
-                // 퀵패널 칸: 순정/플레이어 전환, 알림 목록: 다음 그리기에서 카드 보이기·숨기기
                 if (TAG_TILE.equals(getTag())) parent.post(() -> styleTile(parent, true));
                 else parent.invalidate();
             }
-            if (c == null) {
-                removeCallbacks(tick);
-                return;
-            }
+            if (c == null) return;
             MediaMetadata md = c.getMetadata();
             CharSequence t = md != null ? md.getText(MediaMetadata.METADATA_KEY_TITLE) : null;
             CharSequence a = md != null ? md.getText(MediaMetadata.METADATA_KEY_ARTIST) : null;
             if (TextUtils.isEmpty(a) && md != null) a = md.getText(MediaMetadata.METADATA_KEY_ALBUM_ARTIST);
-            String line = (t != null ? t.toString() : "") + (!TextUtils.isEmpty(a) ? "  •  " + a : "");
-            if (!line.contentEquals(title.getText())) title.setText(line);
-            app.setText(appLabel(c.getPackageName()));
+            title = (t != null ? t.toString() : "") + (!TextUtils.isEmpty(a) ? " • " + a : "");
             Bitmap bmp = null;
             if (md != null) {
                 bmp = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
                 if (bmp == null) bmp = md.getBitmap(MediaMetadata.METADATA_KEY_ART);
                 if (bmp == null) bmp = md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
             }
-            if (bmp != null) art.setImageBitmap(bmp);
-            else art.setImageDrawable(new ColorDrawable(0xFF2A2A2E));
-            play.setShape(isPlaying() ? Glyph.PAUSE : Glyph.PLAY);
+            if (bmp != art) {
+                art = bmp;
+                accent = bmp != null ? accentOf(bmp) : 0xFFE8E8E8;
+                updateShader();
+            }
+            appIcon = icon(c.getPackageName());
+            device = deviceName(c);
+            // 내부 화면처럼 좋아요·셔플 같은 앱 버튼을 양옆에
+            leftAction = rightAction = null;
             PlaybackState s = c.getPlaybackState();
-            long actions = s != null ? s.getActions() : 0;
-            prev.setAlpha((actions & PlaybackState.ACTION_SKIP_TO_PREVIOUS) != 0 ? 1f : 0.4f);
-            next.setAlpha((actions & PlaybackState.ACTION_SKIP_TO_NEXT) != 0 ? 1f : 0.4f);
-            seek.setEnabled((actions & PlaybackState.ACTION_SEEK_TO) != 0);
-            updateProgress();
-            removeCallbacks(tick);
-            if (isPlaying()) postDelayed(tick, 1000);
+            if (s != null && s.getCustomActions() != null) {
+                List<PlaybackState.CustomAction> ca = s.getCustomActions();
+                if (ca.size() > 0) leftAction = ca.get(0);
+                if (ca.size() > 1) rightAction = ca.get(1);
+            }
+            leftIcon = actionIcon(c.getPackageName(), leftAction);
+            rightIcon = actionIcon(c.getPackageName(), rightAction);
+            invalidate();
         }
 
-        private final Map<String, CharSequence> labels = new java.util.HashMap<>();
+        private void updateShader() {
+            if (art == null || getWidth() == 0 || getHeight() == 0) {
+                artShader = null;
+                return;
+            }
+            artShader = new android.graphics.BitmapShader(art, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP);
+            float sc = Math.max(getWidth() / (float) art.getWidth(), getHeight() / (float) art.getHeight());
+            matrix.reset();
+            matrix.setScale(sc, sc);
+            matrix.postTranslate((getWidth() - art.getWidth() * sc) / 2f, (getHeight() - art.getHeight() * sc) / 2f);
+            artShader.setLocalMatrix(matrix);
+        }
 
-        private CharSequence appLabel(String pkg) {
-            CharSequence l = labels.get(pkg);
-            if (l != null) return l;
+        /** 앨범 아트에서 가장 선명한 색 (진행 막대 색) */
+        private static int accentOf(Bitmap b) {
+            try {
+                Bitmap s = Bitmap.createScaledBitmap(b.getConfig() == Bitmap.Config.HARDWARE ? b.copy(Bitmap.Config.ARGB_8888, false) : b, 24, 24, true);
+                float[] score = new float[24];
+                float[] hsv = new float[3];
+                for (int y = 0; y < 24; y++) {
+                    for (int x = 0; x < 24; x++) {
+                        android.graphics.Color.colorToHSV(s.getPixel(x, y), hsv);
+                        if (hsv[1] < 0.25f || hsv[2] < 0.3f) continue;
+                        score[(int) (hsv[0] / 15f) % 24] += hsv[1] * hsv[2] * hsv[1];
+                    }
+                }
+                int best = -1;
+                for (int i = 0; i < 24; i++) if (score[i] > 0.6f && (best < 0 || score[i] > score[best])) best = i;
+                if (best < 0) return 0xFFE8E8E8;
+                return android.graphics.Color.HSVToColor(new float[]{best * 15f + 7.5f, 0.72f, 1f});
+            } catch (Throwable t) {
+                return 0xFFE8E8E8;
+            }
+        }
+
+        private final Map<String, Object> cache = new java.util.HashMap<>();
+
+        private android.graphics.drawable.Drawable icon(String pkg) {
+            Object v = cache.get("app:" + pkg);
+            if (v == null) {
+                try {
+                    v = getContext().getPackageManager().getApplicationIcon(pkg);
+                } catch (Throwable t) {
+                    v = Boolean.FALSE;
+                }
+                cache.put("app:" + pkg, v);
+            }
+            return v instanceof android.graphics.drawable.Drawable ? (android.graphics.drawable.Drawable) v : null;
+        }
+
+        private android.graphics.drawable.Drawable actionIcon(String pkg, PlaybackState.CustomAction a) {
+            if (a == null || a.getIcon() == 0) return null;
+            String key = pkg + "#" + a.getIcon();
+            Object v = cache.get(key);
+            if (v == null) {
+                try {
+                    v = getContext().createPackageContext(pkg, 0).getDrawable(a.getIcon());
+                } catch (Throwable t) {
+                    v = Boolean.FALSE;
+                }
+                cache.put(key, v);
+            }
+            return v instanceof android.graphics.drawable.Drawable ? ((android.graphics.drawable.Drawable) v).mutate() : null;
+        }
+
+        /** 출력 기기 이름: 블루투스 기기가 연결돼 있으면 그 이름, 아니면 "이 휴대전화" */
+        private String deviceName(MediaController c) {
+            try {
+                MediaController.PlaybackInfo pi = c.getPlaybackInfo();
+                if (pi != null && pi.getPlaybackType() == MediaController.PlaybackInfo.PLAYBACK_TYPE_REMOTE) {
+                    return appLabel(c.getPackageName());
+                }
+                android.media.AudioManager am = getContext().getSystemService(android.media.AudioManager.class);
+                for (android.media.AudioDeviceInfo d : am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)) {
+                    int t = d.getType();
+                    if (t == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET
+                            || t == android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER) {
+                        if (!TextUtils.isEmpty(d.getProductName())) return d.getProductName().toString();
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            int id = getResources().getIdentifier("media_transfer_this_device_name", "string", SYSUI);
+            return id != 0 ? getResources().getString(id) : "";
+        }
+
+        private String appLabel(String pkg) {
             try {
                 PackageManager pm = getContext().getPackageManager();
-                l = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0));
+                return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
             } catch (Throwable t) {
-                l = pkg;
+                return pkg;
             }
-            labels.put(pkg, l);
-            return l;
         }
 
         private boolean isPlaying() {
@@ -561,27 +547,268 @@ final class CoverMedia {
             return s != null && (s.getState() == PlaybackState.STATE_PLAYING || s.getState() == PlaybackState.STATE_BUFFERING);
         }
 
+        private long actions() {
+            PlaybackState s = ctrl != null ? ctrl.getPlaybackState() : null;
+            return s != null ? s.getActions() : 0;
+        }
+
         private long duration() {
             MediaMetadata md = ctrl != null ? ctrl.getMetadata() : null;
             return md != null ? Math.max(0, md.getLong(MediaMetadata.METADATA_KEY_DURATION)) : 0;
         }
 
-        private void updateProgress() {
-            if (ctrl == null || tracking) return;
-            PlaybackState s = ctrl.getPlaybackState();
-            long dur = duration();
-            long pos = 0;
-            if (s != null) {
-                pos = s.getPosition();
-                if (s.getState() == PlaybackState.STATE_PLAYING) {
-                    pos += (long) ((SystemClock.elapsedRealtime() - s.getLastPositionUpdateTime()) * s.getPlaybackSpeed());
-                }
+        private long position() {
+            PlaybackState s = ctrl != null ? ctrl.getPlaybackState() : null;
+            if (s == null) return 0;
+            long pos = s.getPosition();
+            if (s.getState() == PlaybackState.STATE_PLAYING) {
+                pos += (long) ((SystemClock.elapsedRealtime() - s.getLastPositionUpdateTime()) * s.getPlaybackSpeed());
             }
-            if (dur > 0) pos = Math.max(0, Math.min(dur, pos));
-            seek.setVisibility(dur > 0 ? VISIBLE : INVISIBLE);
-            seek.setProgress(dur > 0 ? (int) (pos * 1000 / dur) : 0);
-            elapsed.setText(dur > 0 ? fmt(pos) : "");
-            total.setText(dur > 0 ? fmt(dur) : "");
+            long d = duration();
+            return d > 0 ? Math.max(0, Math.min(d, pos)) : Math.max(0, pos);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            int w = getWidth(), h = getHeight();
+            if (w == 0 || h == 0) return;
+            // 배경: 앨범 아트 + 어둡게
+            paint.setShader(null);
+            paint.setStyle(Paint.Style.FILL);
+            if (artShader != null) {
+                paint.setShader(artShader);
+                c.drawRect(0, 0, w, h, paint);
+                paint.setShader(null);
+            } else {
+                paint.setColor(0xFF2A2A2E);
+                c.drawRect(0, 0, w, h, paint);
+            }
+            paint.setShader(new android.graphics.LinearGradient(0, 0, 0, h, new int[]{0x59000000, 0x73000000, 0xA6000000},
+                    null, android.graphics.Shader.TileMode.CLAMP));
+            c.drawRect(0, 0, w, h, paint);
+            paint.setShader(null);
+            if (ctrl == null) return;
+
+            // 위 줄: 출력 기기 + 출력 전환 아이콘
+            if (full) {
+                text.setTextSize(11 * sp);
+                text.setFakeBoldText(true);
+                text.setColor(0xF2FFFFFF);
+                String dv = TextUtils.ellipsize(device, text, w - 2 * padH - 30 * dp, TextUtils.TruncateAt.END).toString();
+                c.drawText(dv, padH, topY - (text.ascent() + text.descent()) / 2, text);
+                drawOutputIcon(c, w - padH - 9 * dp, topY, 9 * dp);
+            }
+
+            // 제목: 앱 아이콘 + "곡 • 아티스트" (넘치면 왼쪽 정렬·말줄임)
+            text.setTextSize((full ? 14 : 12) * sp);
+            text.setFakeBoldText(true);
+            text.setColor(0xFFFFFFFF);
+            float is = (full ? 15 : 12) * dp;
+            float avail = w - 2 * padH - (appIcon != null ? is + 6 * dp : 0);
+            String tt = TextUtils.ellipsize(title, text, avail, TextUtils.TruncateAt.END).toString();
+            float tw = text.measureText(tt) + (appIcon != null ? is + 6 * dp : 0);
+            float tx = full ? Math.max(padH, (w - tw) / 2) : padH;
+            if (appIcon != null) {
+                appIcon.setBounds((int) tx, (int) (titleY - is / 2), (int) (tx + is), (int) (titleY + is / 2));
+                appIcon.draw(c);
+                tx += is + 6 * dp;
+            }
+            c.drawText(tt, tx, titleY - (text.ascent() + text.descent()) / 2, text);
+
+            // 진행 막대 (내부처럼 재생한 부분에 물결)
+            long dur = duration();
+            boolean seekable = (actions() & PlaybackState.ACTION_SEEK_TO) != 0 && dur > 0;
+            float frac = seekFrac >= 0 ? seekFrac : dur > 0 ? position() / (float) dur : 0;
+            float xp = x0 + (x1 - x0) * frac;
+            long now = SystemClock.uptimeMillis();
+            float dt = lastFrame == 0 ? 0 : Math.min(100, now - lastFrame) / 1000f;
+            lastFrame = now;
+            boolean playing = isPlaying();
+            amp += ((playing ? 1f : 0.3f) - amp) * Math.min(1f, dt * 4f);
+            if (playing) phase += dt * 3.2f;
+            float line = 3 * dp;
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(line);
+            paint.setColor(0x4DFFFFFF);
+            c.drawLine(Math.min(xp + 6 * dp, x1), waveY, x1, waveY, paint);
+            if (dur > 0 && xp > x0) {
+                float waveH = (full ? 14 : 10) * dp * amp;
+                drawWave(c, x0, xp, waveY, waveH, (accent & 0x00FFFFFF) | 0x59000000, 0f, 0.055f / dp);
+                drawWave(c, x0, xp, waveY, waveH * 0.7f, (accent & 0x00FFFFFF) | 0x80000000, 2.1f, 0.08f / dp);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setColor(accent);
+                c.drawLine(x0, waveY, xp, waveY, paint);
+            }
+            if (dur > 0) {
+                float r = (full ? 8 : 6.5f) * dp;
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(0xFFFFFFFF);
+                c.drawCircle(xp, waveY, r, paint);
+                paint.setColor(accent);
+                c.drawCircle(xp, waveY, r - 2.5f * dp, paint);
+            }
+            hit[T_SEEK].set(x0 - 12 * dp, waveY - 16 * dp, x1 + 12 * dp, waveY + 14 * dp);
+            if (!seekable) hit[T_SEEK].setEmpty();
+
+            if (full && dur > 0) {
+                text.setTextSize(10 * sp);
+                text.setFakeBoldText(false);
+                text.setColor(0xCCFFFFFF);
+                long shown = seekFrac >= 0 ? (long) (seekFrac * dur) : position();
+                float ty = timeY - (text.ascent() + text.descent()) / 2;
+                c.drawText(fmt(shown), x0 - 2 * dp, ty, text);
+                String tot = fmt(dur);
+                c.drawText(tot, x1 + 2 * dp - text.measureText(tot), ty, text);
+            }
+
+            // 버튼: [앱 버튼] 이전 재생 다음 [앱 버튼]
+            float cx = w / 2f, step = bs * 1.32f;
+            long act = actions();
+            drawButton(c, T_PREV, cx - step, Glyph.PREV, (act & PlaybackState.ACTION_SKIP_TO_PREVIOUS) != 0);
+            drawButton(c, T_PLAY, cx, playing ? Glyph.PAUSE : Glyph.PLAY, true);
+            drawButton(c, T_NEXT, cx + step, Glyph.NEXT, (act & PlaybackState.ACTION_SKIP_TO_NEXT) != 0);
+            boolean roomForSide = cx - 2 * step - bs / 2 >= padH * 0.5f;
+            drawSide(c, T_LEFT, cx - 2 * step, roomForSide ? leftIcon : null);
+            drawSide(c, T_RIGHT, cx + 2 * step, roomForSide ? rightIcon : null);
+
+            if ((playing || Math.abs(amp - 0.3f) > 0.01f) && isShown()) postInvalidateDelayed(33);
+        }
+
+        private void drawWave(Canvas c, float a, float b, float base, float height, int color, float off, float k) {
+            path.reset();
+            path.moveTo(a, base);
+            for (float x = a; x <= b; x += 3 * dp) {
+                float env = Math.min(1f, (x - a) / (14 * dp)) * Math.min(1f, (b - x) / (10 * dp) + 0.15f);
+                float v = (float) (0.5 + 0.3 * Math.sin(x * k + phase + off) + 0.2 * Math.sin(x * k * 2.3 - phase * 1.4 + off));
+                path.lineTo(x, base - height * v * env);
+            }
+            path.lineTo(b, base);
+            path.close();
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(color);
+            c.drawPath(path, paint);
+        }
+
+        private final Glyph glyph = new Glyph();
+
+        private void drawButton(Canvas c, int id, float cx, int shape, boolean enabled) {
+            float r = bs / 2;
+            hit[id].set(cx - r, btnY - r, cx + r, btnY + r);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(pressed == id ? 0x59FFFFFF : 0x33FFFFFF);
+            c.drawCircle(cx, btnY, r, paint);
+            paint.setColor(enabled ? 0xFFFFFFFF : 0x66FFFFFF);
+            glyph.draw(c, paint, path, shape, cx, btnY, bs * 0.36f);
+        }
+
+        private void drawSide(Canvas c, int id, float cx, android.graphics.drawable.Drawable d) {
+            if (d == null) {
+                hit[id].setEmpty();
+                return;
+            }
+            float s = bs * 0.5f;
+            hit[id].set(cx - bs / 2, btnY - bs / 2, cx + bs / 2, btnY + bs / 2);
+            d.setTint(pressed == id ? 0xB3FFFFFF : 0xFFFFFFFF);
+            d.setBounds((int) (cx - s / 2), (int) (btnY - s / 2), (int) (cx + s / 2), (int) (btnY + s / 2));
+            d.draw(c);
+        }
+
+        private void drawOutputIcon(Canvas c, float cx, float cy, float r) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1.8f * dp);
+            paint.setColor(0xF2FFFFFF);
+            c.drawArc(cx - r, cy - r, cx + r, cy + r, -70, 320, false, paint);
+            paint.setStyle(Paint.Style.FILL);
+            path.reset();
+            path.moveTo(cx - r * 0.75f, cy - r * 0.45f);
+            path.lineTo(cx + r * 0.05f, cy);
+            path.lineTo(cx - r * 0.75f, cy + r * 0.45f);
+            path.close();
+            c.drawPath(path, paint);
+        }
+
+        private int target(float x, float y) {
+            for (int id : new int[]{T_PREV, T_PLAY, T_NEXT, T_LEFT, T_RIGHT}) {
+                android.graphics.RectF r = hit[id];
+                if (!r.isEmpty() && x >= r.left - 6 * dp && x <= r.right + 6 * dp && y >= r.top - 6 * dp && y <= r.bottom + 6 * dp) return id;
+            }
+            if (hit[T_SEEK].contains(x, y)) return T_SEEK;
+            return T_CARD;
+        }
+
+        @Override
+        public boolean onTouchEvent(android.view.MotionEvent e) {
+            if (ctrl == null) return false;
+            float x = e.getX(), y = e.getY();
+            switch (e.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    downX = x;
+                    downY = y;
+                    pressed = target(x, y);
+                    if (pressed == T_SEEK) {
+                        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                        seekFrac = Math.max(0, Math.min(1, (x - x0) / (x1 - x0)));
+                    }
+                    invalidate();
+                    return true;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    if (pressed == T_SEEK) {
+                        seekFrac = Math.max(0, Math.min(1, (x - x0) / (x1 - x0)));
+                        invalidate();
+                    } else if (pressed != T_NONE && Math.hypot(x - downX, y - downY) > slop) {
+                        pressed = T_NONE;
+                        invalidate();
+                    }
+                    return true;
+                case android.view.MotionEvent.ACTION_UP:
+                    int p = pressed;
+                    pressed = T_NONE;
+                    if (p == T_SEEK) {
+                        long d = duration();
+                        if (d > 0) ctrl.getTransportControls().seekTo((long) (seekFrac * d));
+                        seekFrac = -1;
+                    } else {
+                        perform(p);
+                    }
+                    invalidate();
+                    return true;
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    pressed = T_NONE;
+                    seekFrac = -1;
+                    invalidate();
+                    return true;
+            }
+            return true;
+        }
+
+        private void perform(int p) {
+            MediaController.TransportControls tc = ctrl.getTransportControls();
+            try {
+                switch (p) {
+                    case T_PREV:
+                        tc.skipToPrevious();
+                        break;
+                    case T_NEXT:
+                        tc.skipToNext();
+                        break;
+                    case T_PLAY:
+                        if (isPlaying()) tc.pause();
+                        else tc.play();
+                        break;
+                    case T_LEFT:
+                        if (leftAction != null) tc.sendCustomAction(leftAction, leftAction.getExtras());
+                        break;
+                    case T_RIGHT:
+                        if (rightAction != null) tc.sendCustomAction(rightAction, rightAction.getExtras());
+                        break;
+                    case T_CARD:
+                        PendingIntent pi = ctrl.getSessionActivity();
+                        if (pi != null) pi.send();
+                        break;
+                }
+            } catch (Throwable ignored) {
+            }
         }
 
         private static String fmt(long ms) {
@@ -591,36 +818,11 @@ final class CoverMedia {
         }
     }
 
-    /** 이전·재생·일시정지·다음 (동그란 반투명 버튼) */
-    static final class Glyph extends View {
+    /** 이전·재생·일시정지·다음 모양 */
+    static final class Glyph {
         static final int PREV = 0, PLAY = 1, PAUSE = 2, NEXT = 3;
-        private int shape;
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path path = new Path();
 
-        Glyph(Context c, int shape) {
-            super(c);
-            this.shape = shape;
-            setClickable(true);
-            GradientDrawable bg = new GradientDrawable();
-            bg.setShape(GradientDrawable.OVAL);
-            bg.setColor(0x33FFFFFF);
-            setBackground(new android.graphics.drawable.RippleDrawable(
-                    android.content.res.ColorStateList.valueOf(0x40FFFFFF), bg, null));
-        }
-
-        void setShape(int s) {
-            if (s != shape) {
-                shape = s;
-                invalidate();
-            }
-        }
-
-        @Override
-        protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight(), s = Math.min(w, h) * 0.36f;
-            float cx = w / 2, cy = h / 2;
-            paint.setColor(0xFFFFFFFF);
+        void draw(Canvas c, Paint paint, Path path, int shape, float cx, float cy, float s) {
             paint.setStyle(Paint.Style.FILL);
             path.reset();
             float bar = s * 0.22f;
@@ -636,8 +838,7 @@ final class CoverMedia {
                     c.drawRoundRect(cx - s * 0.4f, cy - s * 0.5f, cx - s * 0.4f + bar * 1.3f, cy + s * 0.5f, bar / 2, bar / 2, paint);
                     c.drawRoundRect(cx + s * 0.4f - bar * 1.3f, cy - s * 0.5f, cx + s * 0.4f, cy + s * 0.5f, bar / 2, bar / 2, paint);
                     break;
-                case PREV:
-                case NEXT:
+                default:
                     int dir = shape == NEXT ? 1 : -1;
                     float tip = cx + dir * s * 0.32f, back = cx - dir * s * 0.42f;
                     path.moveTo(back, cy - s * 0.45f);
