@@ -104,6 +104,12 @@
             android:key="anim_screen"
             android:title="@string/anim_entry_title"
             app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            android:key="noti_unify_blur"
+            android:title="@string/noti_unify_title"
+            android:summary="@string/noti_unify_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 
     <PreferenceCategory

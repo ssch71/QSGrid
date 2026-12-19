@@ -60,6 +60,10 @@ Author: ssch71
 - **페이지 넘김 조작감**: 페이지가 여러 개면 좌우 스와이프는 페이지만 넘기고(끝에서 알림 화면으로 넘어가지 않음), 세로는 순정대로 패널에 넘겨요. 더 짧게 밀거나 살짝 튕겨도 넘어가요.
 - `adb logcat -s QSGrid`: `cover qs hooks: N`, `cover edit button added`, `cover pages A -> B`, `cover editor opened`, `cover tiles saved`, `cover panel refreshed`.
 
+## "알림 더보기" 배경 통일
+
+설정 → **"알림 더보기" 배경 통일**(기본 켬). 순정은 접힌 "알림 더보기"(중요하지 않은 알림 묶음) 카드만 배경 투명도를 따로 낮춰서(다크 56 / 라이트 102) 다른 알림보다 연한 회색으로 보여요. `ActivatableNotificationView#updateInsignificantAlpha`에 항상 1을 넘겨 다른 알림과 같은 투명도(사용자 알림 투명도)를 쓰게 해요.
+
 ## 세로 화면 Now Bar 왼쪽 정렬
 
 순정은 태블릿 가로에서만 Now Bar 카드를 왼쪽에 열고, 세로에선 가운데에 열어요. 설정 → **세로 화면에서 Now Bar 왼쪽 정렬**(기본 켬)을 켜면 세로에서도 가로와 같은 왼쪽 여백으로 열어요.

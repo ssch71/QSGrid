@@ -89,4 +89,6 @@
     <string name="cover_paging_summary">カバー画面のクイックパネルにボタンが入りきらないとき、消さずに次のページに表示します。</string>
     <string name="cover_edit_title">カバーのクイックパネルに編集ボタン</string>
     <string name="cover_edit_summary">カバー画面のクイックパネルの下に編集ボタンを表示し、カバー画面でボタンの追加・削除・並べ替えができます。</string>
+    <string name="noti_unify_title">「通知をさらに表示」の背景を統一</string>
+    <string name="noti_unify_summary">折りたたまれた「通知をさらに表示」カードを薄いグレーではなく、他の通知と同じぼかし・透明度で表示します。</string>
 </resources>
