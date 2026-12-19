@@ -110,6 +110,7 @@ final class CoverQs {
     }
 
     private static String lastOrder;
+    static volatile int lastCellHeight;
 
     /**
      * 부팅 때 순정이 타일을 만들어지는 순서대로(미디어·밝기 같은 칸이 늦게) 넣어서 저장한 순서와 달라짐.
@@ -548,6 +549,7 @@ final class CoverQs {
         List<Object> records = (List<Object>) Refl.getObjectField(layout, "mRecords");
         int cellW = Refl.getIntField(layout, "mCellWidth"), cellH = Refl.getIntField(layout, "mCellHeight");
         int margin = Refl.getIntField(layout, "mCellMarginHorizontal");
+        if (cellH > 0) lastCellHeight = cellH;
         int gapV = Refl.getIntField(layout, "mTileVerticalMargin");
         float dp = layout.getResources().getDisplayMetrics().density;
         int offColor = 0x40FFFFFF;
@@ -678,13 +680,6 @@ final class CoverQs {
                 lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
                 content.setLayoutParams(lp);
                 counterRotate(content, 0f);
-            }
-        }
-        if (MEDIA.equals(spec)) {
-            try {
-                CoverMedia.styleTile(tv, rows > 1);
-            } catch (Throwable t) {
-                log("cover media tile: " + t);
             }
         }
         if (rows > 1 || vertical) {

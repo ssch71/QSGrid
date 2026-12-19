@@ -92,5 +92,5 @@
     <string name="noti_unify_title">統一通知背景</string>
     <string name="noti_unify_summary">折疊的「更多通知」卡片和應用程式自繪的通知(如電信數據用量)也使用與其他通知相同的模糊和透明度。應用程式設定顏色的通知維持不變。</string>
     <string name="cover_noti_media_title">外螢幕通知中顯示音樂播放器</string>
-    <string name="cover_noti_media_summary">像主螢幕一樣，在外螢幕通知清單頂部顯示音樂播放器。將外螢幕快速面板的媒體按鈕調為 2 列時也會顯示同樣的播放器。</string>
+    <string name="cover_noti_media_summary">像主螢幕一樣，在外螢幕通知清單頂部顯示原生外螢幕音樂播放器。</string>
 </resources>

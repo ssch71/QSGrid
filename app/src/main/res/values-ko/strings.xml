@@ -92,5 +92,5 @@
     <string name="noti_unify_title">알림 배경 통일</string>
     <string name="noti_unify_summary">접힌 "알림 더보기" 카드와 앱이 직접 그린 알림(예: KT 데이터 사용량)도 다른 알림과 같은 블러·투명도로 보여줘요. 앱이 색을 입힌 알림은 그대로 둬요.</string>
     <string name="cover_noti_media_title">커버 알림에 음악 플레이어</string>
-    <string name="cover_noti_media_summary">커버 화면 알림 목록 맨 위에 내부 화면처럼 음악 플레이어를 보여줘요. 커버 퀵패널 미디어를 2줄로 키우면 같은 플레이어가 나와요.</string>
+    <string name="cover_noti_media_summary">커버 화면 알림 목록 맨 위에 순정 커버 음악 플레이어를 보여줘요 (내부 화면처럼).</string>
 </resources>
