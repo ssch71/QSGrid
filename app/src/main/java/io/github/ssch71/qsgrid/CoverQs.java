@@ -891,7 +891,7 @@ final class CoverQs {
 
     /** 한 장짜리 커버 패널을 세로로 굴림. 끝까지 굴렸으면 순정(패널 닫기 등)에 넘김. */
     static final class Scroller {
-        private static float downX, downY, lastY;
+        private static float downX, downY, lastY, overPull;
         private static boolean dragging;
         private static android.view.VelocityTracker vt;
         private static android.widget.OverScroller fling;
@@ -918,6 +918,7 @@ final class CoverQs {
                     downX = ev.getX();
                     downY = lastY = ev.getY();
                     dragging = false;
+                    overPull = 0;
                     if (fling != null && !fling.isFinished()) {
                         fling.forceFinished(true);
                         return true; // 굴러가는 중 잡으면 멈추기만
@@ -933,6 +934,8 @@ final class CoverQs {
                     }
                     int sy = page.getScrollY();
                     boolean can = dy < 0 ? sy < maxScroll(page) : sy > 0;
+                    // 맨 아래에서 위로 밀기: 직접 받아서 놓을 때 패널 닫기 (순정 닫기가 잘 안 먹어서)
+                    if (!can && dy < 0) can = true;
                     if (!can) {
                         pager.getParent().requestDisallowInterceptTouchEvent(false);
                         return false;
@@ -962,7 +965,11 @@ final class CoverQs {
                         dragging = true;
                     }
                     if (dragging) {
-                        int to = (int) Math.max(0, Math.min(maxScroll(page), page.getScrollY() - (ev.getY() - lastY)));
+                        float want = page.getScrollY() - (ev.getY() - lastY);
+                        int max = maxScroll(page);
+                        if (want > max) overPull += want - max;
+                        else if (ev.getY() > lastY) overPull = Math.max(0, overPull - (ev.getY() - lastY));
+                        int to = (int) Math.max(0, Math.min(max, want));
                         page.scrollTo(0, to);
                     }
                     lastY = ev.getY();
@@ -973,9 +980,17 @@ final class CoverQs {
                     if (dragging && vt != null && ev.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
                         vt.addMovement(ev);
                         vt.computeCurrentVelocity(1000);
-                        startFling(page, (int) -vt.getYVelocity());
+                        float d = pager.getResources().getDisplayMetrics().density;
+                        boolean atEnd = page.getScrollY() >= maxScroll(page);
+                        // 끝까지 올린 뒤 더 밀었거나, 끝에서 위로 튕기면 닫기
+                        if (atEnd && (overPull > 48 * d || (overPull > 8 * d && vt.getYVelocity() < -900 * d / 2.6f))) {
+                            closeCoverPanel(pager.getContext());
+                        } else {
+                            startFling(page, (int) -vt.getYVelocity());
+                        }
                     }
                     dragging = false;
+                    overPull = 0;
                     if (vt != null) {
                         vt.recycle();
                         vt = null;
@@ -1004,6 +1019,19 @@ final class CoverQs {
                     }
                 }
             });
+        }
+    }
+
+    /** 커버 패널 닫기 (순정 커버 알림 누를 때 쓰는 것과 같음) */
+    static void closeCoverPanel(Context ctx) {
+        try {
+            ClassLoader cl = ctx.getClassLoader();
+            Class<?> dep = Class.forName("com.android.systemui.Dependency", false, cl);
+            Object d = Refl.getStaticObjectField(dep, "sDependency");
+            Object util = Refl.callMethod(d, "getDependencyInner", Class.forName("com.android.systemui.qp.util.SubscreenUtil", false, cl));
+            if (util != null) Refl.callMethod(util, "closeSubscreenPanel");
+        } catch (Throwable t) {
+            log("cover close panel: " + t);
         }
     }
 

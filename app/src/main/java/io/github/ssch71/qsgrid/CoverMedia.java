@@ -856,15 +856,7 @@ final class CoverMedia {
          */
         private void openApp(PendingIntent pi) {
             if (pi == null) return;
-            ClassLoader cl = getContext().getClassLoader();
-            try {
-                Class<?> dep = Class.forName("com.android.systemui.Dependency", false, cl);
-                Object d = Refl.getStaticObjectField(dep, "sDependency");
-                Object util = Refl.callMethod(d, "getDependencyInner", Class.forName("com.android.systemui.qp.util.SubscreenUtil", false, cl));
-                if (util != null) Refl.callMethod(util, "closeSubscreenPanel");
-            } catch (Throwable t) {
-                Hooks.log("cover close panel: " + t);
-            }
+            CoverQs.closeCoverPanel(getContext());
             try {
                 android.app.KeyguardManager km = getContext().getSystemService(android.app.KeyguardManager.class);
                 android.content.Intent extra = new android.content.Intent();
