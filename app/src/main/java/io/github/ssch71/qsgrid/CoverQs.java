@@ -110,7 +110,7 @@ final class CoverQs {
     }
 
     private static String lastOrder;
-    static volatile int lastCellHeight;
+    static volatile int lastCellHeight, lastVGap;
 
     /**
      * 부팅 때 순정이 타일을 만들어지는 순서대로(미디어·밝기 같은 칸이 늦게) 넣어서 저장한 순서와 달라짐.
@@ -382,9 +382,9 @@ final class CoverQs {
 
     static int storedRows(String spec) {
         if (!spansLoaded) loadSpans(appContext());
-        // 미디어는 순정 커버 플레이어가 1줄 알약이라 1줄만 (2줄이면 잘림)
-        if (spec == null || MEDIA.equals(spec)) return 1;
+        if (spec == null) return 1;
         Integer r = rowSpans.get(spec);
+        if (MEDIA.equals(spec)) return r != null && r > 1 ? 2 : 1;
         return r == null ? 1 : Math.max(1, Math.min(4, r));
     }
 
@@ -552,6 +552,7 @@ final class CoverQs {
         int cellW = Refl.getIntField(layout, "mCellWidth"), cellH = Refl.getIntField(layout, "mCellHeight");
         int margin = Refl.getIntField(layout, "mCellMarginHorizontal");
         if (cellH > 0) lastCellHeight = cellH;
+        lastVGap = Refl.getIntField(layout, "mTileVerticalMargin");
         int gapV = Refl.getIntField(layout, "mTileVerticalMargin");
         float dp = layout.getResources().getDisplayMetrics().density;
         int offColor = 0x40FFFFFF;
@@ -650,6 +651,11 @@ final class CoverQs {
      * 미디어·밝기: 칸·줄 크기대로 다시 잼. 밝기 1칸×여러 줄은 막대를 세워서(-90도) 내부 화면 세로 밝기처럼.
      */
     private static void styleSpecial(ViewGroup tv, String spec, int width, int height, int cols, int rows) {
+        if (MEDIA.equals(spec)) {
+            // 2줄이면 순정 커버 플레이어 대신 내부 화면 플레이어 레이아웃으로
+            boolean big = rows > 1;
+            if (CoverMedia.big != big) tv.post(() -> CoverMedia.setBig(big));
+        }
         boolean vertical = BRIGHTNESS.equals(spec) && cols == 1 && rows > 1;
         if (BRIGHTNESS.equals(spec) && tv.getChildCount() > 0) {
             View content = tv.getChildAt(0);

@@ -222,10 +222,45 @@ final class CoverMedia {
         });
     }
 
-    /** 순정 퀵패널 미디어 칸과 같은 높이 (1줄 알약) */
+    /** 퀵패널 미디어 칸과 같은 높이 (1줄 알약, 2줄이면 내부 플레이어 높이) */
     private static int headerHeight(View v) {
         int h = CoverQs.lastCellHeight;
-        return h > 0 ? h : (int) (64 * v.getResources().getDisplayMetrics().density);
+        if (h <= 0) h = (int) (64 * v.getResources().getDisplayMetrics().density);
+        return big ? 2 * h + CoverQs.lastVGap : h;
+    }
+
+    /* ---------- 2줄: 내부 화면 플레이어 레이아웃 ---------- */
+
+    static volatile boolean big;
+    private static Integer origLayout;
+    private static Boolean origSquiggly;
+
+    /**
+     * 커버 퀵패널 미디어(MediaType.COVER_QS)의 플레이어 레이아웃을 내부 화면 것(oneui_90_sec_media_view)으로
+     * 바꾸고 프레임을 다시 등록해서 플레이어를 새로 만듦. 순정 커버용 처리(supportCoverQuickPanelMedia)는 그대로.
+     */
+    static void setBig(boolean on) {
+        if (big == on || sysCl == null) return;
+        try {
+            Object type = coverQsType();
+            if (origLayout == null) {
+                origLayout = Refl.getIntField(type, "oneUI90MediaPlayerLayout");
+                origSquiggly = Refl.getBooleanField(type, "supportSquiggly");
+            }
+            int inner = 0;
+            ViewGroup tile = tileRef.get();
+            View ref = tile != null ? tile : borrowedBy.get();
+            if (ref != null) inner = ref.getResources().getIdentifier("oneui_90_sec_media_view", "layout", SYSUI);
+            if (on && inner == 0) return;
+            Refl.setIntField(type, "oneUI90MediaPlayerLayout", on ? inner : origLayout);
+            Refl.setBooleanField(type, "supportSquiggly", on || origSquiggly);
+            big = on;
+            ViewGroup owner = borrowedBy.get() != null ? borrowedBy.get() : tile;
+            if (owner != null && owner.isAttachedToWindow()) moveFrame(owner);
+            Hooks.log("cover media big=" + on);
+        } catch (Throwable t) {
+            Hooks.log("cover media big: " + t);
+        }
     }
 
     private static void restorePad(ViewGroup list, HeaderState st) {
