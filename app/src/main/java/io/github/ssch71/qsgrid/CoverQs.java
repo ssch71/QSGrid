@@ -382,7 +382,9 @@ final class CoverQs {
 
     static int storedRows(String spec) {
         if (!spansLoaded) loadSpans(appContext());
-        Integer r = spec == null ? null : rowSpans.get(spec);
+        // 미디어는 순정 커버 플레이어가 1줄 알약이라 1줄만 (2줄이면 잘림)
+        if (spec == null || MEDIA.equals(spec)) return 1;
+        Integer r = rowSpans.get(spec);
         return r == null ? 1 : Math.max(1, Math.min(4, r));
     }
 
