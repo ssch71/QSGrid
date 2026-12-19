@@ -627,7 +627,7 @@ final class CoverMedia {
             }
             c.drawText(tt, tx, titleY - (text.ascent() + text.descent()) / 2, text);
 
-            // 진행 막대 (내부처럼 재생한 부분에 물결)
+            // 진행 막대 (내부처럼: 굵은 막대 + 재생한 부분 위에 넓게 출렁이는 물결 여러 겹)
             long dur = duration();
             boolean seekable = (actions() & PlaybackState.ACTION_SEEK_TO) != 0 && dur > 0;
             float frac = seekFrac >= 0 ? seekFrac : dur > 0 ? position() / (float) dur : 0;
@@ -636,29 +636,35 @@ final class CoverMedia {
             float dt = lastFrame == 0 ? 0 : Math.min(100, now - lastFrame) / 1000f;
             lastFrame = now;
             boolean playing = isPlaying();
-            amp += ((playing ? 1f : 0.3f) - amp) * Math.min(1f, dt * 4f);
-            if (playing) phase += dt * 3.2f;
-            float line = 3 * dp;
+            amp += ((playing ? 1f : 0.25f) - amp) * Math.min(1f, dt * 3f);
+            if (playing) phase += dt * 1.7f;
+            float line = (full ? 6 : 4.5f) * dp;
+            float r = (full ? 9.5f : 7.5f) * dp;
             paint.setStrokeCap(Paint.Cap.ROUND);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(line);
-            paint.setColor(0x4DFFFFFF);
-            c.drawLine(Math.min(xp + 6 * dp, x1), waveY, x1, waveY, paint);
+            paint.setColor(0x59FFFFFF);
+            float restStart = Math.min(xp + r + 4 * dp + line / 2, x1);
+            if (restStart < x1) c.drawLine(restStart, waveY, x1, waveY, paint);
             if (dur > 0 && xp > x0) {
-                float waveH = (full ? 14 : 10) * dp * amp;
-                drawWave(c, x0, xp, waveY, waveH, (accent & 0x00FFFFFF) | 0x59000000, 0f, 0.055f / dp);
-                drawWave(c, x0, xp, waveY, waveH * 0.7f, (accent & 0x00FFFFFF) | 0x80000000, 2.1f, 0.08f / dp);
+                float waveH = (full ? 17 : 11) * dp * amp;
+                int light = blend(accent, 0xFFFFFFFF, 0.55f), lighter = blend(accent, 0xFFFFFFFF, 0.8f);
+                drawWave(c, x0, xp, waveY - line / 2, waveH, (accent & 0x00FFFFFF) | 0xCC000000, 0f, 1.15f, 0.62f);
+                drawWave(c, x0, xp, waveY - line / 2, waveH * 0.82f, (light & 0x00FFFFFF) | 0xB3000000, 2.3f, 1.6f, 0.5f);
+                drawWave(c, x0, xp, waveY - line / 2, waveH * 0.6f, (lighter & 0x00FFFFFF) | 0x99000000, 4.1f, 0.9f, 0.4f);
                 paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(line);
                 paint.setColor(accent);
-                c.drawLine(x0, waveY, xp, waveY, paint);
+                c.drawLine(x0, waveY, Math.max(x0, xp - r), waveY, paint);
             }
             if (dur > 0) {
-                float r = (full ? 8 : 6.5f) * dp;
                 paint.setStyle(Paint.Style.FILL);
+                paint.setShadowLayer(6 * dp, 0, 0, (accent & 0x00FFFFFF) | 0x99000000);
                 paint.setColor(0xFFFFFFFF);
                 c.drawCircle(xp, waveY, r, paint);
+                paint.clearShadowLayer();
                 paint.setColor(accent);
-                c.drawCircle(xp, waveY, r - 2.5f * dp, paint);
+                c.drawCircle(xp, waveY, r - 3 * dp, paint);
             }
             hit[T_SEEK].set(x0 - 12 * dp, waveY - 16 * dp, x1 + 12 * dp, waveY + 14 * dp);
             if (!seekable) hit[T_SEEK].setEmpty();
@@ -687,19 +693,35 @@ final class CoverMedia {
             if ((playing || Math.abs(amp - 0.3f) > 0.01f) && isShown()) postInvalidateDelayed(33);
         }
 
-        private void drawWave(Canvas c, float a, float b, float base, float height, int color, float off, float k) {
+        /**
+         * 넓은 봉우리 물결: 길이에 맞춘 파장(cycles 개), 양 끝은 0, 오른쪽(현재 위치 쪽) 가운데가 높게.
+         * 겹마다 위상·속도가 달라 천천히 출렁임.
+         */
+        private void drawWave(Canvas c, float a, float b, float base, float height, int color, float off, float cycles, float speed) {
+            float len = b - a;
+            if (len < 4 * dp) return;
             path.reset();
             path.moveTo(a, base);
-            for (float x = a; x <= b; x += 3 * dp) {
-                float env = Math.min(1f, (x - a) / (14 * dp)) * Math.min(1f, (b - x) / (10 * dp) + 0.15f);
-                float v = (float) (0.5 + 0.3 * Math.sin(x * k + phase + off) + 0.2 * Math.sin(x * k * 2.3 - phase * 1.4 + off));
-                path.lineTo(x, base - height * v * env);
+            float k = (float) (2 * Math.PI * cycles / Math.max(len, 120 * dp));
+            for (float x = a; x <= b + 0.5f; x += 2 * dp) {
+                float t = (x - a) / len;
+                float env = (float) Math.pow(Math.sin(Math.PI * Math.min(1f, t)), 1.4) * (0.35f + 0.65f * t);
+                float v = (float) (0.55 + 0.45 * Math.sin((x - a) * k - phase * speed * 2.2 + off));
+                path.lineTo(Math.min(x, b), base - height * v * env);
             }
             path.lineTo(b, base);
             path.close();
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(color);
+            paint.setShader(new android.graphics.LinearGradient(0, base - height, 0, base,
+                    (color & 0x00FFFFFF) | (((color >>> 24) * 3 / 4) << 24), color, android.graphics.Shader.TileMode.CLAMP));
             c.drawPath(path, paint);
+            paint.setShader(null);
+        }
+
+        private static int blend(int a, int b, float f) {
+            int ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF;
+            int br = (b >> 16) & 0xFF, bg = (b >> 8) & 0xFF, bb = b & 0xFF;
+            return 0xFF000000 | ((int) (ar + (br - ar) * f) << 16) | ((int) (ag + (bg - ag) * f) << 8) | (int) (ab + (bb - ab) * f);
         }
 
         private final Glyph glyph = new Glyph();
@@ -815,8 +837,7 @@ final class CoverMedia {
                         if (rightAction != null) tc.sendCustomAction(rightAction, rightAction.getExtras());
                         break;
                     case T_CARD:
-                        PendingIntent pi = ctrl.getSessionActivity();
-                        if (pi != null) pi.send();
+                        openApp(ctrl.getSessionActivity());
                         break;
                 }
             } catch (Throwable ignored) {
@@ -827,6 +848,38 @@ final class CoverMedia {
             long s = ms / 1000;
             return s >= 3600 ? String.format(java.util.Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
                     : String.format(java.util.Locale.ROOT, "%02d:%02d", s / 60, s % 60);
+        }
+
+        /**
+         * 순정 커버 알림 누르기와 같게: 커버 패널을 닫고(SubscreenUtil.closeSubscreenPanel),
+         * 잠금 해제·펼침 뒤 앱이 열리게 맡김 (KeyguardManager.semSetPendingIntentAfterUnlock + showCoverToast).
+         */
+        private void openApp(PendingIntent pi) {
+            if (pi == null) return;
+            ClassLoader cl = getContext().getClassLoader();
+            try {
+                Class<?> dep = Class.forName("com.android.systemui.Dependency", false, cl);
+                Object d = Refl.getStaticObjectField(dep, "sDependency");
+                Object util = Refl.callMethod(d, "getDependencyInner", Class.forName("com.android.systemui.qp.util.SubscreenUtil", false, cl));
+                if (util != null) Refl.callMethod(util, "closeSubscreenPanel");
+            } catch (Throwable t) {
+                Hooks.log("cover close panel: " + t);
+            }
+            try {
+                android.app.KeyguardManager km = getContext().getSystemService(android.app.KeyguardManager.class);
+                android.content.Intent extra = new android.content.Intent();
+                extra.putExtra("showCoverToast", true);
+                extra.putExtra("ignoreKeyguardState", true);
+                java.lang.reflect.Method m = android.app.KeyguardManager.class.getMethod("semSetPendingIntentAfterUnlock",
+                        PendingIntent.class, android.content.Intent.class);
+                m.invoke(km, pi, extra);
+            } catch (Throwable t) {
+                Hooks.log("cover open app: " + t);
+                try {
+                    pi.send();
+                } catch (Throwable ignored) {
+                }
+            }
         }
     }
 

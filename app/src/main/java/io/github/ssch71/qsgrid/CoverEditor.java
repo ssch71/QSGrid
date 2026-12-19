@@ -128,7 +128,7 @@ final class CoverEditor extends View {
 
         for (Object t : (Collection<?>) Refl.callMethod(host, "getTiles")) learn(t);
         for (Object s : (List<?>) Refl.callMethod(host, "getSpecs")) original.add(String.valueOf(s));
-        for (String s : original) items.add(itemFor(s));
+        for (String s : CoverQs.inSavedOrder(ctx, original)) items.add(itemFor(s));
         CoverQs.loadSpans(ctx);
         for (Item i : items) {
             Integer v = CoverQs.storedSpan(i.spec);
@@ -262,6 +262,7 @@ final class CoverEditor extends View {
             if (sp != i.span || r != 1) sizes.put(i.spec, new int[]{sp, r});
         }
         CoverQs.saveSpans(getContext(), sizes);
+        CoverQs.saveOrder(getContext(), now);
         if (now.equals(original)) {
             View p = panel.get();
             if (p != null) p.postDelayed(this::refreshPanel, 200);
@@ -270,6 +271,10 @@ final class CoverEditor extends View {
         try {
             Refl.callMethod(host, "changeTilesByUser", new ArrayList<>(original), now);
             CoverQs.log("cover tiles saved: " + now);
+            // 순정 저장이 늦거나 빠지는 경우가 있어 저장 목록(Secure)도 직접 맞춤
+            Context c = getContext().getApplicationContext() != null ? getContext().getApplicationContext() : getContext();
+            List<String> keep = new ArrayList<>(now);
+            postDelayed(() -> CoverQs.writeTileList(c, keep), 600);
         } catch (Throwable t) {
             CoverQs.log("cover tiles save failed: " + t);
             return;

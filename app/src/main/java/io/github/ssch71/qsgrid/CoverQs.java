@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.DisplayCutout;
 import android.view.Gravity;
@@ -114,13 +115,57 @@ final class CoverQs {
      * 부팅 때 순정이 타일을 만들어지는 순서대로(미디어·밝기 같은 칸이 늦게) 넣어서 저장한 순서와 달라짐.
      * 저장된 순서(Secure sysui_sub_qs_tiles)대로 다시 줄 세움. 목록에 없는 건 뒤에 원래 순서로.
      */
+    static final String ORDER_KEY = "qsgrid_cover_order";
+
+    /** 편집에서 정한 순서를 따로 저장 (재시작 후 순정 목록 순서가 달라도 이 순서로 배치) */
+    static void saveOrder(Context ctx, List<String> order) {
+        try {
+            android.provider.Settings.Secure.putString(ctx.getContentResolver(), ORDER_KEY, TextUtils.join(",", order));
+        } catch (Throwable t) {
+            log("cover order save: " + t);
+        }
+    }
+
+    /** 순정 커버 타일 목록(Secure sysui_sub_qs_tiles)을 편집 결과로 맞춤 */
+    static void writeTileList(Context ctx, List<String> order) {
+        try {
+            String v = TextUtils.join(",", order);
+            String cur = android.provider.Settings.Secure.getString(ctx.getContentResolver(), "sysui_sub_qs_tiles");
+            if (!v.equals(cur)) {
+                android.provider.Settings.Secure.putString(ctx.getContentResolver(), "sysui_sub_qs_tiles", v);
+                log("cover tile list written: " + v + " (was " + cur + ")");
+            }
+        } catch (Throwable t) {
+            log("cover tile list write: " + t);
+        }
+    }
+
+    /** 편집에서 정한 순서대로 (없는 건 뒤에 원래 순서) */
+    static List<String> inSavedOrder(Context ctx, List<String> specs) {
+        List<String> out = new ArrayList<>(specs);
+        try {
+            String mine = android.provider.Settings.Secure.getString(ctx.getContentResolver(), ORDER_KEY);
+            if (mine == null || mine.isEmpty()) return out;
+            java.util.HashMap<String, Integer> idx = new java.util.HashMap<>();
+            String[] parts = mine.split(",");
+            for (int i = 0; i < parts.length; i++) idx.putIfAbsent(parts[i], i);
+            out.sort((x, y) -> Integer.compare(idx.getOrDefault(x, 100000 + specs.indexOf(x)),
+                    idx.getOrDefault(y, 100000 + specs.indexOf(y))));
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
     private static void sortBySaved(Context ctx, List<Object> tiles) {
         try {
             if (tiles.size() < 2) return;
-            // 저장된 순서: 커버 타일 호스트의 getSpecs (편집 화면과 같은 출처), 없으면 Secure 값
+            // 저장된 순서: 편집에서 정한 순서, 없으면 커버 타일 호스트 getSpecs, 그다음 Secure 목록
             List<String> saved = new ArrayList<>();
-            synchronized (controllers) {
+            String mine = android.provider.Settings.Secure.getString(ctx.getContentResolver(), ORDER_KEY);
+            if (mine != null && !mine.isEmpty()) for (String x : mine.split(",")) saved.add(x);
+            if (saved.isEmpty()) synchronized (controllers) {
                 for (Object c : controllers.values()) {
+                    if (!saved.isEmpty()) break;
                     Object host = c != null ? Refl.getObjectField(c, "mSubScreenTileHost") : null;
                     if (host == null) continue;
                     for (Object sp : (List<?>) Refl.callMethod(host, "getSpecs")) saved.add(String.valueOf(sp));
