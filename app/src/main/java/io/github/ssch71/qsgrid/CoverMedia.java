@@ -35,6 +35,7 @@ final class CoverMedia {
     private static final int TAG_WATCH = 0x7f0f0003;
 
     static volatile boolean notiPlayer = true;
+    private static String lastWhy;
 
     private static WeakReference<ViewGroup> tileRef = new WeakReference<>(null);
     private static WeakReference<ViewGroup> borrowedBy = new WeakReference<>(null);
@@ -70,6 +71,7 @@ final class CoverMedia {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     ViewGroup t = (ViewGroup) param.thisObject;
+                    Hooks.log("cover media tile attached (borrowed=" + (borrowedBy.get() != null) + ")");
                     ViewGroup h = borrowedBy.get();
                     if (h != null && h != t) h.removeAllViews();
                     tileRef = new WeakReference<>(t);
@@ -81,6 +83,7 @@ final class CoverMedia {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) {
                     // 순정이 프레임을 지웠으니 알림 쪽도 비우고 다음 그리기에서 다시 빌림
+                    Hooks.log("cover media tile detached");
                     ViewGroup h = borrowedBy.get();
                     if (h != null) h.removeAllViews();
                     borrowedBy = new WeakReference<>(null);
@@ -130,6 +133,7 @@ final class CoverMedia {
     private static void giveBack() {
         ViewGroup h = borrowedBy.get();
         if (h == null) return;
+        Hooks.log("cover media -> quick panel");
         borrowedBy = new WeakReference<>(null);
         ViewGroup tile = tileRef.get();
         try {
@@ -147,6 +151,7 @@ final class CoverMedia {
 
     private static void borrow(ViewGroup header) {
         if (borrowedBy.get() == header) return;
+        Hooks.log("cover media -> notifications");
         if (moveFrame(header)) borrowedBy = new WeakReference<>(header);
     }
 
@@ -222,10 +227,61 @@ final class CoverMedia {
         });
     }
 
-    /** 순정 퀵패널 미디어 칸과 같은 높이 (1줄 알약) */
+    /** 퀵패널 미디어 칸과 같은 높이 (1줄 알약, 2줄이면 내부 플레이어 높이) */
     private static int headerHeight(View v) {
         int h = CoverQs.lastCellHeight;
-        return h > 0 ? h : (int) (64 * v.getResources().getDisplayMetrics().density);
+        if (h <= 0) h = (int) (64 * v.getResources().getDisplayMetrics().density);
+        return big ? 2 * h + CoverQs.lastVGap : h;
+    }
+
+    /* ---------- 2줄: 내부 화면 플레이어 레이아웃 ---------- */
+
+    static volatile boolean big;
+    private static java.util.Map<String, Object> orig;
+
+    /** 커버용으로 그대로 둘 설정: 커버 화면 처리, 넘기기 없음, 마지막 곡 재생, 위젯 타이머, 길게 누르기·설정·상세·끌기 없음 */
+    private static final java.util.Set<String> KEEP = new java.util.HashSet<>(java.util.Arrays.asList(
+            "supportCoverQuickPanelMedia", "supportCarousel", "supportPlayLastSong", "supportWidgetTimer",
+            "supportGuts", "supportSettings", "supportDetailView", "supportDragAndDropForMultiWindow"));
+
+    /**
+     * 2줄: 커버 퀵패널 미디어(MediaType.COVER_QS)를 내부 알림 플레이어(MediaType.ENR) 설정으로 바꿈.
+     * 레이아웃(oneui_90_sec_media_view)뿐 아니라 배경 효과·물결·출력 기기 줄·둥근 모서리 등 ENR 설정을 통째로 복사하고,
+     * 커버 화면 처리(supportCoverQuickPanelMedia) 같은 KEEP 은 그대로. 프레임을 다시 등록해 플레이어를 새로 만듦.
+     */
+    static void setBig(boolean on) {
+        if (big == on || sysCl == null) return;
+        try {
+            Class<?> mt = Class.forName("com.android.systemui.media.MediaType", false, sysCl);
+            Object type = coverQsType();
+            Object enr = Refl.getStaticObjectField(mt, "ENR");
+            java.util.List<java.lang.reflect.Field> fields = new java.util.ArrayList<>();
+            for (java.lang.reflect.Field f : mt.getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                Class<?> t = f.getType();
+                if (t != boolean.class && t != int.class) continue;
+                if (KEEP.contains(f.getName())) continue;
+                f.setAccessible(true);
+                fields.add(f);
+            }
+            if (orig == null) {
+                orig = new java.util.HashMap<>();
+                for (java.lang.reflect.Field f : fields) orig.put(f.getName(), f.get(type));
+            }
+            StringBuilder changed = new StringBuilder();
+            for (java.lang.reflect.Field f : fields) {
+                Object v = on ? f.get(enr) : orig.get(f.getName());
+                if (!v.equals(f.get(type))) changed.append(f.getName()).append('=').append(v).append(' ');
+                f.set(type, v);
+            }
+            big = on;
+            ViewGroup tile = tileRef.get();
+            ViewGroup owner = borrowedBy.get() != null ? borrowedBy.get() : tile;
+            if (owner != null && owner.isAttachedToWindow()) moveFrame(owner);
+            Hooks.log("cover media big=" + on + " " + changed);
+        } catch (Throwable t) {
+            Hooks.log("cover media big: " + t);
+        }
     }
 
     private static void restorePad(ViewGroup list, HeaderState st) {
@@ -245,12 +301,19 @@ final class CoverMedia {
             if (parent.getChildAt(i).getVisibility() == View.VISIBLE) show = false; // 상세 화면
         }
         if (!show) {
+            String why = "on=" + notiPlayer + " media=" + (Watcher.get(list.getContext()).current != null)
+                    + " list=" + list.isShown() + " tile=" + (tile != null && tile.isShown());
+            if (!why.equals(lastWhy)) {
+                lastWhy = why;
+                Hooks.log("cover noti media hidden: " + why);
+            }
             if (box.getVisibility() != View.GONE) box.setVisibility(View.GONE);
             if (borrowedBy.get() == box) giveBack();
             restorePad(list, st);
             st.anchor = null;
             return;
         }
+        lastWhy = null;
         borrow(box);
         float dp = list.getResources().getDisplayMetrics().density;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) box.getLayoutParams();
