@@ -54,7 +54,7 @@ Author: ssch71
   - [초기화] … [완료], "순서를 변경하려면 길게 누르세요."
   - 버튼마다 − 배지(누르면 빼기), 미디어·밝기는 넓은 오브젝트, 길게 눌러 끌면 순서(좌우 끝에 대면 페이지)
   - 내부 화면처럼 한 장에 세로 스크롤, 끄는 중 위/아래 끝에 대면 그쪽으로 스크롤
-  - 크기 조절: 오른쪽 아래 손잡이를 끌면 줄×칸 1×1~1×4, 2×2~2×4 (미디어·밝기는 1줄 2~4칸). 넓은 버튼은 알약 + 아이콘·이름, 2줄 버튼은 둥근 사각형에 아이콘 왼쪽 위·이름 왼쪽 아래. 크기는 `Settings.Secure qsgrid_cover_spans`(`spec:칸x줄`)에 저장하고, 칸은 `SubscreenTileLayout.getColumnSpan`에서 돌려주고 배치는 `layoutTileRecords`를 대신해 빈 칸부터 채워요(2줄짜리 옆 빈칸에 작은 버튼이 들어감).
+  - 크기 조절 (줄×칸, 내부 화면처럼): 오른쪽 아래 손잡이를 오른쪽·아래로 끌어요. 일반 버튼 1×1~1×4·2×2~2×4, 미디어 1×2~1×4·2×2~2×4, 밝기는 가로 1×2~1×4 또는 아래로 끌면 세로 막대 2×1~4×1. 넓은 버튼은 연한 알약 위에 동그라미 아이콘 + 이름·상태(내부 화면과 같은 모양). 크기는 `Settings.Secure qsgrid_cover_spans`(`spec:칸x줄`)에 저장하고, 배치는 `layoutTileRecords`를 대신해 빈 칸부터 채워요. 세로 밝기는 순정 가로 막대를 -90도 돌려 넣은 거예요.
   - 아래 "⊕ 항목 추가" → 추가할 수 있는 항목 목록, 누르면 끝에 추가하고 그 페이지로
   - 완료: 커버 호스트(`SubscreenQSHostAdapter#changeTilesByUser`)로 저장 후 패널을 다시 그림
 - `adb logcat -s QSGrid`: `cover qs hooks: N`, `cover edit button added`, `cover pages A -> B`, `cover editor opened`, `cover tiles saved`, `cover panel refreshed`.

@@ -148,7 +148,7 @@ final class CoverQs {
         for (int i = 0; i < spans.length; i++) spans[i] = span(tiles.get(i));
         // 내부 화면처럼 한 장에 다 넣고 세로 스크롤 (옆으로 넘기는 페이지 없음)
         int[] rowsOf = new int[tiles.size()];
-        for (int i = 0; i < rowsOf.length; i++) rowsOf[i] = isSpecial(specOf(tiles.get(i))) ? 1 : storedRows(specOf(tiles.get(i)));
+        for (int i = 0; i < rowsOf.length; i++) rowsOf[i] = storedRows(specOf(tiles.get(i)));
         int[][] place = pack(spans, rowsOf, cols);
         int count = 1;
         int contentRows = 1;
@@ -277,7 +277,7 @@ final class CoverQs {
 
     static int storedRows(String spec) {
         Integer r = spec == null ? null : rowSpans.get(spec);
-        return r == null ? 1 : Math.max(1, Math.min(2, r));
+        return r == null ? 1 : Math.max(1, Math.min(4, r));
     }
 
     /** m: spec -> {칸, 줄} (기본 크기와 다른 것만) */
@@ -392,7 +392,7 @@ final class CoverQs {
                     try {
                         Object frame = Refl.getObjectField(param.thisObject, "mIconFrame");
                         View label = ((View) frame).findViewWithTag(WIDE_LABEL);
-                        if (label instanceof TextView) updateLabel(param.thisObject, (TextView) label, param.args[0]);
+                        if (label != null) updateLabel(param.thisObject, label, param.args[0]);
                     } catch (Throwable ignored) {
                     }
                 }
@@ -414,7 +414,7 @@ final class CoverQs {
         for (int i = 0; i < w.length; i++) {
             Object r = records.get(i);
             w[i] = span(r);
-            h[i] = isSpecial(specOf(r)) ? 1 : storedRows(specOf(r));
+            h[i] = storedRows(specOf(r));
         }
         int[][] place = pack(w, h, cols);
         boolean rtl = layout.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
@@ -443,14 +443,26 @@ final class CoverQs {
         List<Object> records = (List<Object>) Refl.getObjectField(layout, "mRecords");
         int cellW = Refl.getIntField(layout, "mCellWidth"), cellH = Refl.getIntField(layout, "mCellHeight");
         int margin = Refl.getIntField(layout, "mCellMarginHorizontal");
+        int gapV = Refl.getIntField(layout, "mTileVerticalMargin");
         float dp = layout.getResources().getDisplayMetrics().density;
+        int offColor = 0x40FFFFFF;
+        try {
+            int id = layout.getResources().getIdentifier("subscreen_qs_tile_round_background_off", "color", SYSUI);
+            if (id != 0) offColor = layout.getContext().getColor(id);
+        } catch (Throwable ignored) {
+        }
         for (Object r : records) {
             String spec = specOf(r);
-            if (isSpecial(spec)) continue;
             Object tv = Refl.getObjectField(r, "tileView");
             if (!(tv instanceof ViewGroup)) continue;
             int sp = span(r);
             int rows = storedRows(spec);
+            int width = (sp - 1) * margin + cellW * sp;
+            int tallH = rows * cellH + (rows - 1) * gapV;
+            if (isSpecial(spec)) {
+                styleSpecial((ViewGroup) tv, spec, width, rows > 1 ? tallH : cellH, sp, rows);
+                continue;
+            }
             android.widget.FrameLayout frame = (android.widget.FrameLayout) Refl.getObjectField(tv, "mIconFrame");
             android.widget.ImageView bg = (android.widget.ImageView) Refl.getObjectField(tv, "mBg");
             View icon = (View) Refl.getObjectField(tv, "mIcon");
@@ -458,71 +470,165 @@ final class CoverQs {
             if (sp <= 1 && rows <= 1) {
                 if (label != null) {
                     frame.removeView(label);
-                    Object orig = bg.getTag(TAG_ORIG_BG);
-                    if (orig instanceof android.graphics.drawable.Drawable) bg.setImageDrawable((android.graphics.drawable.Drawable) orig);
-                    android.widget.FrameLayout.LayoutParams il = (android.widget.FrameLayout.LayoutParams) icon.getLayoutParams();
-                    il.gravity = Gravity.CENTER;
-                    il.setMarginStart(0);
-                    icon.setLayoutParams(il);
+                    Object orig = frame.getTag(TAG_ORIG_BG);
+                    frame.setBackground(orig instanceof android.graphics.drawable.Drawable ? (android.graphics.drawable.Drawable) orig : null);
+                    for (View v : new View[]{bg, icon}) {
+                        android.widget.FrameLayout.LayoutParams l = (android.widget.FrameLayout.LayoutParams) v.getLayoutParams();
+                        l.gravity = Gravity.CENTER;
+                        l.setMarginStart(0);
+                        l.topMargin = 0;
+                        v.setLayoutParams(l);
+                    }
                 }
                 continue;
             }
-            int width = (sp - 1) * margin + cellW * sp;
-            int gapV = Refl.getIntField(layout, "mTileVerticalMargin");
-            int d = bg.getLayoutParams().height > 0 && rows <= 1 ? bg.getLayoutParams().height
-                    : Math.min(cellH, Math.max(bg.getLayoutParams().width, 1));
-            if (d <= 1) d = cellH;
-            int height = rows <= 1 ? d : rows * cellH + (rows - 1) * gapV;
+            // 내부 화면처럼: 연한 알약(꺼짐 색) 위에 왼쪽 동그라미 아이콘 + 이름·상태
+            int d = bg.getLayoutParams().width > 1 ? bg.getLayoutParams().width : cellH;
             boolean tall = rows > 1;
-            if (bg.getTag(TAG_ORIG_BG) == null) bg.setTag(TAG_ORIG_BG, bg.getDrawable());
+            int height = tall ? tallH : d;
+            int c = Math.round(d * 0.84f);
+            int inset = (d - c) / 2;
+            if (frame.getTag(TAG_ORIG_BG) == null) frame.setTag(TAG_ORIG_BG, frame.getBackground() != null ? frame.getBackground() : "none");
             GradientDrawable pill = new GradientDrawable();
-            pill.setColor(0xFFFFFFFF);
-            pill.setCornerRadius(tall ? Math.min(d / 2f, 28 * dp) : d / 2f);
-            bg.setImageDrawable(pill);
-            bg.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
-            android.widget.FrameLayout.LayoutParams bl = (android.widget.FrameLayout.LayoutParams) bg.getLayoutParams();
-            bl.width = width;
-            bl.height = height;
-            bg.setLayoutParams(bl);
-            int iconSize = icon.getLayoutParams().width > 0 ? icon.getLayoutParams().width : d;
-            int iconInset = (int) (d * 0.18f);
-            android.widget.FrameLayout.LayoutParams il = (android.widget.FrameLayout.LayoutParams) icon.getLayoutParams();
-            il.gravity = tall ? Gravity.START | Gravity.TOP : Gravity.START | Gravity.CENTER_VERTICAL;
-            il.setMarginStart(iconInset);
-            il.topMargin = tall ? iconInset : 0;
-            icon.setLayoutParams(il);
-            TextView t = (TextView) label;
-            if (t == null) {
-                t = new TextView(frame.getContext());
-                t.setTag(WIDE_LABEL);
-                t.setSingleLine(true);
-                t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-                t.setTypeface(android.graphics.Typeface.create("sec", android.graphics.Typeface.BOLD));
-                frame.addView(t);
+            pill.setColor(offColor);
+            pill.setCornerRadius(tall ? Math.min(d / 2f, 26 * dp) : d / 2f);
+            frame.setBackground(pill);
+            int pad = tall ? (int) (10 * dp) : inset;
+            for (View v : new View[]{bg, icon}) {
+                android.widget.FrameLayout.LayoutParams l = (android.widget.FrameLayout.LayoutParams) v.getLayoutParams();
+                l.width = c;
+                l.height = c;
+                l.gravity = tall ? Gravity.START | Gravity.TOP : Gravity.START | Gravity.CENTER_VERTICAL;
+                l.setMarginStart(pad);
+                l.topMargin = tall ? pad : 0;
+                v.setLayoutParams(l);
+            }
+            android.widget.LinearLayout box = (android.widget.LinearLayout) label;
+            if (box == null) {
+                box = new android.widget.LinearLayout(frame.getContext());
+                box.setOrientation(android.widget.LinearLayout.VERTICAL);
+                box.setTag(WIDE_LABEL);
+                for (int k = 0; k < 2; k++) {
+                    TextView t = new TextView(frame.getContext());
+                    t.setSingleLine(true);
+                    t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    t.setTextSize(TypedValue.COMPLEX_UNIT_SP, k == 0 ? 14 : 11);
+                    t.setTypeface(android.graphics.Typeface.create("sec", k == 0 ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL));
+                    t.setTextColor(k == 0 ? 0xFFFFFFFF : 0xB3FFFFFF);
+                    box.addView(t);
+                }
+                frame.addView(box);
             }
             android.widget.FrameLayout.LayoutParams tl2 = new android.widget.FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                     tall ? Gravity.START | Gravity.BOTTOM : Gravity.START | Gravity.CENTER_VERTICAL);
-            int start = tall ? (int) (16 * dp) : iconInset + Math.min(iconSize, d) + (int) (6 * dp);
+            int start = tall ? (int) (16 * dp) : pad + c + (int) (8 * dp);
             tl2.setMarginStart(start);
             tl2.bottomMargin = tall ? (int) (14 * dp) : 0;
-            t.setMaxWidth(Math.max(0, width - start - (int) (12 * dp)));
-            t.setLayoutParams(tl2);
-            updateLabel(tv, t, Refl.callMethod(Refl.getObjectField(r, "tile"), "getState"));
+            int maxW = Math.max(0, width - start - (int) (12 * dp));
+            for (int k = 0; k < box.getChildCount(); k++) ((TextView) box.getChildAt(k)).setMaxWidth(maxW);
+            box.setLayoutParams(tl2);
+            updateLabel(tv, box, Refl.callMethod(Refl.getObjectField(r, "tile"), "getState"));
             frame.setLayoutParams(new android.widget.LinearLayout.LayoutParams(width, height));
             ((View) tv).measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(tall ? height : cellH, View.MeasureSpec.EXACTLY));
         }
     }
 
-    private static void updateLabel(Object tileView, TextView t, Object state) {
-        if (state == null) return;
+    private static final String VERT = "qsgrid_vertical";
+
+    /**
+     * 미디어·밝기: 칸·줄 크기대로 다시 잼. 밝기 1칸×여러 줄은 막대를 세워서(-90도) 내부 화면 세로 밝기처럼.
+     */
+    private static void styleSpecial(ViewGroup tv, String spec, int width, int height, int cols, int rows) {
+        boolean vertical = BRIGHTNESS.equals(spec) && cols == 1 && rows > 1;
+        if (BRIGHTNESS.equals(spec) && tv.getChildCount() > 0) {
+            View content = tv.getChildAt(0);
+            boolean was = VERT.equals(content.getTag());
+            if (vertical) {
+                int thick = width;
+                if (content instanceof ViewGroup && ((ViewGroup) content).getChildCount() > 0) {
+                    int h = ((ViewGroup) content).getChildAt(0).getLayoutParams().height;
+                    if (h > 0) thick = Math.min(width, h);
+                }
+                ViewGroup.LayoutParams lp = content.getLayoutParams();
+                lp.width = height;
+                lp.height = thick;
+                content.setLayoutParams(lp);
+                content.setRotation(-90f);
+                // 세운 뒤 타일 가운데에 오게: 배치될 때마다 옮김
+                if (!was) {
+                    content.setTag(VERT);
+                    content.addOnLayoutChangeListener(VERT_CENTER);
+                }
+                counterRotate(content, 90f);
+            } else if (was) {
+                content.removeOnLayoutChangeListener(VERT_CENTER);
+                content.setTag(null);
+                content.setRotation(0f);
+                content.setTranslationX(0f);
+                content.setTranslationY(0f);
+                ViewGroup.LayoutParams lp = content.getLayoutParams();
+                lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+                lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+                content.setLayoutParams(lp);
+                counterRotate(content, 0f);
+            }
+        }
+        if (rows > 1 || vertical) {
+            tv.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        }
+    }
+
+    private static final View.OnLayoutChangeListener VERT_CENTER = (v, l, t, r, b, ol, ot, or, ob) -> {
+        if (!(v.getParent() instanceof View)) return;
+        View p = (View) v.getParent();
+        v.setTranslationX(p.getWidth() / 2f - (l + r) / 2f);
+        v.setTranslationY(p.getHeight() / 2f - (t + b) / 2f);
+    };
+
+    /** 세운 밝기 막대 안의 설정 버튼(⋮)은 똑바로 */
+    private static void counterRotate(View content, float deg) {
         try {
+            int id = content.getResources().getIdentifier("brightness_panel_more_icon", "id", SYSUI);
+            View btn = null;
+            if (id != 0) btn = content.findViewById(id);
+            if (btn == null && content instanceof ViewGroup) btn = findLastImage((ViewGroup) content);
+            if (btn != null) btn.setRotation(deg);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static View findLastImage(ViewGroup g) {
+        View found = null;
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View c = g.getChildAt(i);
+            if (c instanceof android.widget.ImageView && c.isFocusable()) found = c;
+            else if (c instanceof ViewGroup) {
+                View f = findLastImage((ViewGroup) c);
+                if (f != null) found = f;
+            }
+        }
+        return found;
+    }
+
+    private static void updateLabel(Object tileView, View box, Object state) {
+        if (state == null || !(box instanceof ViewGroup)) return;
+        try {
+            ViewGroup g = (ViewGroup) box;
             Object label = Refl.getObjectField(state, "label");
-            t.setText(label instanceof CharSequence ? (CharSequence) label : "");
-            boolean on = Refl.getIntField(state, "state") == 2;
-            t.setTextColor(on ? 0xFF1A1A1A : 0xFFFFFFFF);
+            ((TextView) g.getChildAt(0)).setText(label instanceof CharSequence ? (CharSequence) label : "");
+            Object sec = null;
+            try {
+                sec = Refl.getObjectField(state, "secondaryLabel");
+            } catch (Throwable ignored) {
+            }
+            TextView st = (TextView) g.getChildAt(1);
+            boolean show = sec instanceof CharSequence && ((CharSequence) sec).length() > 0
+                    && !sec.toString().contentEquals((CharSequence) label);
+            st.setText(show ? (CharSequence) sec : "");
+            st.setVisibility(show ? View.VISIBLE : View.GONE);
         } catch (Throwable ignored) {
         }
     }

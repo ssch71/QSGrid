@@ -133,7 +133,7 @@ final class CoverEditor extends View {
         for (Item i : items) {
             Integer v = CoverQs.storedSpan(i.spec);
             spanOf.put(i.spec, v != null ? v : i.span);
-            rowsOf.put(i.spec, CoverQs.isSpecial(i.spec) ? 1 : CoverQs.storedRows(i.spec));
+            rowsOf.put(i.spec, CoverQs.storedRows(i.spec));
         }
         readGeometry(panel);
 
@@ -245,7 +245,7 @@ final class CoverEditor extends View {
 
     private int rows(Item it) {
         Integer v = rowsOf.get(it.spec);
-        return v != null && !CoverQs.isSpecial(it.spec) ? v : 1;
+        return v != null ? v : 1;
     }
 
     private static int minSpan(Item it) {
@@ -538,32 +538,54 @@ final class CoverEditor extends View {
                 : wide
                 ? new RectF(cell.left + sideInset, cell.centerY() - d / 2, cell.right - sideInset, cell.centerY() + d / 2)
                 : new RectF(cell.centerX() - d / 2, cell.centerY() - d / 2, cell.centerX() + d / 2, cell.centerY() + d / 2);
-        float rad = tall ? Math.min(d / 2, 24 * dp) : d / 2;
-        paint.setStyle(Paint.Style.FILL);
         boolean special = CoverQs.isSpecial(it.spec);
-        paint.setColor(!special && it.on ? 0xFFF5F5F5 : 0x40FFFFFF);
+        boolean vertical = sp == 1 && tall; // 세운 밝기
+        float rad = vertical ? body.width() / 2 : tall ? Math.min(d / 2, 24 * dp) : d / 2;
+        paint.setStyle(Paint.Style.FILL);
+        boolean big = wide || tall;
+        // 1×1 은 원(켜짐 흰색), 나머지는 내부 화면처럼 연한 알약 위에 동그라미 아이콘
+        paint.setColor(!big && it.on ? 0xFFF5F5F5 : 0x40FFFFFF);
         c.drawRoundRect(body, rad, rad, paint);
 
         int fg = !special && it.on ? 0xFF1A1A1A : 0xFFFFFFFF;
-        if (tall) {
-            // 2줄: 아이콘 왼쪽 위, 이름 왼쪽 아래 (내부 화면처럼)
-            float is = Math.min(d * 0.42f, 24 * dp);
-            if (it.icon != null) drawIcon(c, it.icon, body.left + 14 * dp, body.top + 14 * dp, is, fg);
-            Paint t = textPaint(14, true);
-            t.setColor(fg);
-            String l = TextUtils.ellipsize(it.label, text, body.width() - 28 * dp, TextUtils.TruncateAt.END).toString();
-            c.drawText(l, body.left + 14 * dp, body.bottom - 14 * dp, t);
-        } else if (wide) {
+        if (special) {
             float is = Math.min(d * 0.42f, 22 * dp);
-            float ix = body.left + d * 0.3f, cy = body.centerY();
-            if (CoverQs.MEDIA.equals(it.spec)) drawNote(c, ix + is / 2, cy, is);
-            else if (CoverQs.BRIGHTNESS.equals(it.spec)) drawSun(c, ix + is / 2, cy, is);
-            else if (it.icon != null) drawIcon(c, it.icon, ix, cy - is / 2, is, fg);
+            float ix, iy;
+            if (vertical) {
+                ix = body.centerX() - is / 2;
+                iy = body.bottom - body.width() / 2 - is / 2;
+            } else if (tall) {
+                ix = body.left + 16 * dp;
+                iy = body.top + 16 * dp;
+            } else {
+                ix = body.left + d * 0.3f;
+                iy = body.centerY() - is / 2;
+            }
+            if (CoverQs.MEDIA.equals(it.spec)) drawNote(c, ix + is / 2, iy + is / 2, is);
+            else drawSun(c, ix + is / 2, iy + is / 2, is);
+            if (!vertical) {
+                Paint t = textPaint(13, true);
+                t.setColor(0xFFFFFFFF);
+                float tx = tall ? body.left + 16 * dp : ix + is + 8 * dp;
+                float ty = tall ? body.bottom - 16 * dp : body.centerY() - (t.ascent() + t.descent()) / 2;
+                String l = TextUtils.ellipsize(it.label, text, body.right - tx - 14 * dp, TextUtils.TruncateAt.END).toString();
+                c.drawText(l, tx, ty, t);
+            }
+        } else if (big) {
+            float cd = d * 0.84f;
+            float pad = tall ? 10 * dp : (d - cd) / 2;
+            float cx = body.left + pad + cd / 2;
+            float cy = tall ? body.top + pad + cd / 2 : body.centerY();
+            paint.setColor(it.on ? 0xFFF5F5F5 : 0x33FFFFFF);
+            c.drawCircle(cx, cy, cd / 2, paint);
+            float is = cd * 0.46f;
+            if (it.icon != null) drawIcon(c, it.icon, cx - is / 2, cy - is / 2, is, it.on ? 0xFF1A1A1A : 0xFFFFFFFF);
             Paint t = textPaint(13, true);
-            t.setColor(fg);
-            float tx = ix + is + 8 * dp;
+            t.setColor(0xFFFFFFFF);
+            float tx = tall ? body.left + 16 * dp : cx + cd / 2 + 8 * dp;
+            float ty = tall ? body.bottom - 16 * dp : body.centerY() - (t.ascent() + t.descent()) / 2;
             String l = TextUtils.ellipsize(it.label, text, body.right - tx - 14 * dp, TextUtils.TruncateAt.END).toString();
-            c.drawText(l, tx, cy - (t.ascent() + t.descent()) / 2, t);
+            c.drawText(l, tx, ty, t);
         } else if (it.icon != null) {
             float is = d * 0.40f;
             drawIcon(c, it.icon, body.centerX() - is / 2, body.centerY() - is / 2, is, fg);
@@ -827,19 +849,25 @@ final class CoverEditor extends View {
     }
 
     /**
-     * 손잡이를 끈 위치까지 크기. 줄×칸: 1×1~1×4, 2×2~2×4 (내부 화면처럼).
-     * 미디어·밝기는 1줄에 2~4칸.
+     * 손잡이를 끈 위치까지 크기 (줄×칸). 내부 화면처럼:
+     * 일반 1×1~1×4, 2×2~2×4 / 미디어 1×2~1×4, 2×2~2×4 / 밝기 가로 1×2~1×4, 세로 2×1~4×1.
      */
     private void resizeTo(float x, float y) {
         Item it = resizing;
         if (it == null) return;
-        int wantCols = Math.max(minSpan(it), Math.min(COLS, Math.round((x - resizeLeft) / cellW + 0.25f)));
-        int wantRows = CoverQs.isSpecial(it.spec) ? 1
-                : Math.max(1, Math.min(2, Math.round((y - resizeTop) / cellH + 0.2f)));
-        if (wantRows > 1 && wantCols < 2) wantCols = 2;
-        if (wantCols != span(it) || wantRows != rows(it)) {
-            spanOf.put(it.spec, wantCols);
-            rowsOf.put(it.spec, wantRows);
+        int c = Math.max(1, Math.min(COLS, Math.round((x - resizeLeft) / cellW + 0.25f)));
+        int r = Math.max(1, Math.min(4, Math.round((y - resizeTop) / cellH + 0.2f)));
+        if (CoverQs.BRIGHTNESS.equals(it.spec)) {
+            // 아래로 끌면 세로 막대, 아니면 가로
+            if (r >= 2) c = 1;
+            else c = Math.max(2, c);
+        } else {
+            r = Math.min(2, r);
+            if (CoverQs.MEDIA.equals(it.spec) || r > 1) c = Math.max(2, c);
+        }
+        if (c != span(it) || r != rows(it)) {
+            spanOf.put(it.spec, c);
+            rowsOf.put(it.spec, r);
             performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
             layoutItems();
             invalidate();
