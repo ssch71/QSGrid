@@ -165,6 +165,7 @@ final class CoverMedia {
                 } catch (Throwable ignored) {
                 }
             }
+            if (borrowedBy.get() == null) enforce(tile, tileCompact);
             return true;
         };
         tile.setTag(TAG_WATCH, l);
@@ -286,39 +287,54 @@ final class CoverMedia {
 
     private static final int TAG_COMPACT = 0x7f0f0004;
 
+    static volatile boolean tileCompact;
+    private static final int TAG_COMPACT = 0x7f0f0004;
+
+    private static void show(View v, boolean on) {
+        if (v == null) return;
+        int want = on ? View.VISIBLE : View.GONE;
+        if (v.getVisibility() != want) v.setVisibility(want);
+    }
+
     /**
-     * 2×2 (좁은 2줄): 내부 화면 2×2 미디어처럼 시간 줄과 출력 기기 이름은 빼고(아이콘만), 제목은 왼쪽 정렬.
-     * 순정이 다시 그릴 때 되돌릴 수 있어 칸을 잴 때마다 다시 맞춤.
+     * 2줄(내부 알림 플레이어)일 때 순정이 커버용이라 숨기는 것들을 보이게: 물결 진행 막대, 출력 기기 줄.
+     * compact(2×2)면 내부 2×2처럼 시간 줄과 기기 이름은 빼고(아이콘만) 제목 왼쪽 정렬.
+     * 순정이 다시 묶을 때 되돌리니 그릴 때마다 맞춤.
      */
-    static void compact(ViewGroup tile, boolean on) {
-        try {
-            android.content.res.Resources r = tile.getResources();
-            View time = find(tile, r, "sec_notification_media_progress_time");
-            View device = find(tile, r, "sec_device_name");
-            View title = find(tile, r, "sec_header_title");
-            View wrap = find(tile, r, "sec_header_text_wrapper");
-            boolean was = tile.getTag(TAG_COMPACT) != null;
-            if (on) {
-                if (time != null && time.getVisibility() != View.GONE) time.setVisibility(View.GONE);
-                if (device != null && device.getVisibility() != View.GONE) device.setVisibility(View.GONE);
-                if (title instanceof android.widget.TextView) {
-                    android.widget.TextView t = (android.widget.TextView) title;
-                    if (t.getGravity() != (Gravity.START | Gravity.CENTER_VERTICAL)) t.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-                    if (t.getEllipsize() != android.text.TextUtils.TruncateAt.END) t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                }
-                if (wrap instanceof android.widget.LinearLayout && ((android.widget.LinearLayout) wrap).getGravity() != (Gravity.START | Gravity.CENTER_VERTICAL)) {
-                    ((android.widget.LinearLayout) wrap).setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-                }
-                tile.setTag(TAG_COMPACT, Boolean.TRUE);
-            } else if (was) {
-                if (time != null) time.setVisibility(View.VISIBLE);
-                if (device != null) device.setVisibility(View.VISIBLE);
+    static void enforce(ViewGroup root, boolean compact) {
+        if (!big) {
+            if (root.getTag(TAG_COMPACT) != null) {
+                root.setTag(TAG_COMPACT, null);
+                android.content.res.Resources r = root.getResources();
+                View title = find(root, r, "sec_header_title");
                 if (title instanceof android.widget.TextView) ((android.widget.TextView) title).setGravity(Gravity.CENTER);
-                if (wrap instanceof android.widget.LinearLayout) ((android.widget.LinearLayout) wrap).setGravity(Gravity.CENTER);
-                tile.setTag(TAG_COMPACT, null);
             }
+            return;
+        }
+        try {
+            android.content.res.Resources r = root.getResources();
+            show(find(root, r, "sec_media_progress_bar"), true);
+            show(find(root, r, "sec_media_header_front_area"), true);
+            show(find(root, r, "sec_device_name_wrapper"), true);
+            show(find(root, r, "sec_device_name"), !compact);
+            show(find(root, r, "sec_notification_media_progress_time"), !compact);
+            View title = find(root, r, "sec_header_title");
+            if (title instanceof android.widget.TextView) {
+                android.widget.TextView t = (android.widget.TextView) title;
+                int g = compact ? Gravity.START | Gravity.CENTER_VERTICAL : Gravity.CENTER;
+                if (t.getGravity() != g) t.setGravity(g);
+                if (compact && t.getEllipsize() != android.text.TextUtils.TruncateAt.END) {
+                    t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                }
+            }
+            View wrap = find(root, r, "sec_header_text_wrapper");
+            if (wrap instanceof android.widget.LinearLayout) {
+                int g = compact ? Gravity.START | Gravity.CENTER_VERTICAL : Gravity.CENTER;
+                if (((android.widget.LinearLayout) wrap).getGravity() != g) ((android.widget.LinearLayout) wrap).setGravity(g);
+            }
+            root.setTag(TAG_COMPACT, compact ? Boolean.TRUE : null);
         } catch (Throwable t) {
-            Hooks.log("cover media compact: " + t);
+            Hooks.log("cover media enforce: " + t);
         }
     }
 
@@ -358,6 +374,7 @@ final class CoverMedia {
         }
         lastWhy = null;
         borrow(box);
+        enforce(box, false);
         float dp = list.getResources().getDisplayMetrics().density;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) box.getLayoutParams();
         int want = headerHeight(list);
