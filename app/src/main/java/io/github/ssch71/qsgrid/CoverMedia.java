@@ -403,6 +403,8 @@ final class CoverMedia {
             timeY = y + timeH / 2;
             y += timeH + (full ? gap : 0);
             btnY = Math.min(h - padV - bs / 2, y + gap + bs / 2);
+            // 버튼 3개(+양옆 여유)가 가로에 들어가게
+            bs = Math.min(bs, (w - 2 * padH) / 3.9f);
             x0 = padH + 4 * dp;
             x1 = w - padH - 4 * dp;
             updateShader();
@@ -475,8 +477,18 @@ final class CoverMedia {
                 }
                 int best = -1;
                 for (int i = 0; i < 24; i++) if (score[i] > 0.6f && (best < 0 || score[i] > score[best])) best = i;
-                if (best < 0) return 0xFFE8E8E8;
-                return android.graphics.Color.HSVToColor(new float[]{best * 15f + 7.5f, 0.72f, 1f});
+                if (best >= 0) return android.graphics.Color.HSVToColor(new float[]{best * 15f + 7.5f, 0.72f, 1f});
+                // 선명한 색이 없으면 전체 평균 색을 밝게 (흑백이면 밝은 회색)
+                long r = 0, g = 0, bl = 0;
+                for (int y = 0; y < 24; y++) for (int x = 0; x < 24; x++) {
+                    int px = s.getPixel(x, y);
+                    r += (px >> 16) & 0xFF;
+                    g += (px >> 8) & 0xFF;
+                    bl += px & 0xFF;
+                }
+                android.graphics.Color.colorToHSV(android.graphics.Color.rgb((int) (r / 576), (int) (g / 576), (int) (bl / 576)), hsv);
+                if (hsv[1] < 0.08f) return 0xFFE8E8E8;
+                return android.graphics.Color.HSVToColor(new float[]{hsv[0], Math.max(0.45f, hsv[1]), 0.9f});
             } catch (Throwable t) {
                 return 0xFFE8E8E8;
             }

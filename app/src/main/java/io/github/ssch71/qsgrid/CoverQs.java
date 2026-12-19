@@ -110,6 +110,48 @@ final class CoverQs {
 
     private static String lastOrder;
 
+    /**
+     * 부팅 때 순정이 타일을 만들어지는 순서대로(미디어·밝기 같은 칸이 늦게) 넣어서 저장한 순서와 달라짐.
+     * 저장된 순서(Secure sysui_sub_qs_tiles)대로 다시 줄 세움. 목록에 없는 건 뒤에 원래 순서로.
+     */
+    private static void sortBySaved(Context ctx, List<Object> tiles) {
+        try {
+            if (tiles.size() < 2) return;
+            // 저장된 순서: 커버 타일 호스트의 getSpecs (편집 화면과 같은 출처), 없으면 Secure 값
+            List<String> saved = new ArrayList<>();
+            synchronized (controllers) {
+                for (Object c : controllers.values()) {
+                    Object host = c != null ? Refl.getObjectField(c, "mSubScreenTileHost") : null;
+                    if (host == null) continue;
+                    for (Object sp : (List<?>) Refl.callMethod(host, "getSpecs")) saved.add(String.valueOf(sp));
+                    if (!saved.isEmpty()) break;
+                }
+            }
+            if (saved.isEmpty()) {
+                String v = android.provider.Settings.Secure.getString(ctx.getContentResolver(), "sysui_sub_qs_tiles");
+                if (v != null) for (String x : v.split(",")) saved.add(x);
+            }
+            if (saved.isEmpty()) return;
+            java.util.HashMap<String, Integer> idx = new java.util.HashMap<>();
+            String[] parts = saved.toArray(new String[0]);
+            for (int i = 0; i < parts.length; i++) idx.putIfAbsent(parts[i].trim(), i);
+            java.util.IdentityHashMap<Object, Integer> orig = new java.util.IdentityHashMap<>();
+            for (int i = 0; i < tiles.size(); i++) orig.put(tiles.get(i), i);
+            List<Object> sorted = new ArrayList<>(tiles);
+            sorted.sort((x, y) -> {
+                Integer a = idx.get(specOf(x)), b = idx.get(specOf(y));
+                int ka = a != null ? a : 100000 + orig.get(x), kb = b != null ? b : 100000 + orig.get(y);
+                return Integer.compare(ka, kb);
+            });
+            if (!sorted.equals(tiles)) {
+                tiles.clear();
+                tiles.addAll(sorted);
+            }
+        } catch (Throwable t) {
+            log("cover sort: " + t);
+        }
+    }
+
     static boolean isSpecial(String spec) {
         return MEDIA.equals(spec) || BRIGHTNESS.equals(spec);
     }
@@ -146,6 +188,7 @@ final class CoverQs {
         int rows = Math.max(1, Refl.getIntField(p0, "mMaxAllowedRows"));
         int cols = 4;
         int cells = rows * cols;
+        sortBySaved(pl.getContext(), tiles);
         int[] spans = new int[tiles.size()];
         for (int i = 0; i < spans.length; i++) spans[i] = span(tiles.get(i));
         // 내부 화면처럼 한 장에 다 넣고 세로 스크롤 (옆으로 넘기는 페이지 없음)
