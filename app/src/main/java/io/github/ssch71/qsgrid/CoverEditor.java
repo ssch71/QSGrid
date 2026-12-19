@@ -867,7 +867,7 @@ final class CoverEditor extends View {
             if (r >= 2) c = 1;
             else c = Math.max(2, c);
         } else {
-            r = Math.min(2, r);
+            r = CoverQs.MEDIA.equals(it.spec) ? 1 : Math.min(2, r); // 미디어는 순정 플레이어라 1줄
             if (CoverQs.MEDIA.equals(it.spec) || r > 1) c = Math.max(2, c);
         }
         if (c != span(it) || r != rows(it)) {
