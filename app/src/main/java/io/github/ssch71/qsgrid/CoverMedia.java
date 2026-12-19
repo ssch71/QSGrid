@@ -288,7 +288,6 @@ final class CoverMedia {
     private static final int TAG_COMPACT = 0x7f0f0004;
 
     static volatile boolean tileCompact;
-    private static final int TAG_COMPACT = 0x7f0f0004;
 
     private static void show(View v, boolean on) {
         if (v == null) return;
