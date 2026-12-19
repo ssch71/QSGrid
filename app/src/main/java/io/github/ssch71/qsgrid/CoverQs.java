@@ -147,10 +147,12 @@ final class CoverQs {
         int[] spans = new int[tiles.size()];
         for (int i = 0; i < spans.length; i++) spans[i] = span(tiles.get(i));
         // 내부 화면처럼 한 장에 다 넣고 세로 스크롤 (옆으로 넘기는 페이지 없음)
-        int[][] place = flow(spans, cols, ONE_PAGE_ROWS);
+        int[] rowsOf = new int[tiles.size()];
+        for (int i = 0; i < rowsOf.length; i++) rowsOf[i] = isSpecial(specOf(tiles.get(i))) ? 1 : storedRows(specOf(tiles.get(i)));
+        int[][] place = pack(spans, rowsOf, cols);
         int count = 1;
         int contentRows = 1;
-        for (int[] pl1 : place) contentRows = Math.max(contentRows, pl1[2] + 1);
+        for (int i = 0; i < place.length; i++) contentRows = Math.max(contentRows, place[i][2] + rowsOf[i]);
         int specialSpan = 0;
         for (Object t : tiles) if (isSpecial(specOf(t))) specialSpan += span(t);
 
@@ -234,9 +236,10 @@ final class CoverQs {
         return out;
     }
 
-    /* ---------- 버튼 크기(가로 칸 수): Settings.Secure qsgrid_cover_spans = "spec:칸,spec:칸" ---------- */
+    /* ---------- 버튼 크기: Settings.Secure qsgrid_cover_spans = "spec:칸x줄,..." (예전 "spec:칸" 도 읽음) ---------- */
     static final String SPANS_KEY = "qsgrid_cover_spans";
     private static final java.util.concurrent.ConcurrentHashMap<String, Integer> spans = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.ConcurrentHashMap<String, Integer> rowSpans = new java.util.concurrent.ConcurrentHashMap<>();
     private static volatile boolean spansLoaded;
 
     static void loadSpans(Context ctx) {
@@ -244,12 +247,20 @@ final class CoverQs {
         try {
             String v = android.provider.Settings.Secure.getString(ctx.getContentResolver(), SPANS_KEY);
             spans.clear();
+            rowSpans.clear();
             if (v != null) {
                 for (String part : v.split(",")) {
                     int i = part.lastIndexOf(':');
                     if (i <= 0) continue;
+                    String spec = part.substring(0, i), size = part.substring(i + 1);
                     try {
-                        spans.put(part.substring(0, i), Integer.parseInt(part.substring(i + 1)));
+                        int x = size.indexOf('x');
+                        if (x > 0) {
+                            spans.put(spec, Integer.parseInt(size.substring(0, x)));
+                            rowSpans.put(spec, Integer.parseInt(size.substring(x + 1)));
+                        } else {
+                            spans.put(spec, Integer.parseInt(size));
+                        }
                     } catch (NumberFormatException ignored) {
                     }
                 }
@@ -264,20 +275,63 @@ final class CoverQs {
         return spec == null ? null : spans.get(spec);
     }
 
-    static void saveSpans(Context ctx, Map<String, Integer> m) {
+    static int storedRows(String spec) {
+        Integer r = spec == null ? null : rowSpans.get(spec);
+        return r == null ? 1 : Math.max(1, Math.min(2, r));
+    }
+
+    /** m: spec -> {칸, 줄} (기본 크기와 다른 것만) */
+    static void saveSpans(Context ctx, Map<String, int[]> m) {
         spans.clear();
-        spans.putAll(m);
-        spansLoaded = true;
+        rowSpans.clear();
         StringBuilder sb = new StringBuilder();
-        for (Map.Entry<String, Integer> e : m.entrySet()) {
+        for (Map.Entry<String, int[]> e : m.entrySet()) {
+            spans.put(e.getKey(), e.getValue()[0]);
+            if (e.getValue()[1] > 1) rowSpans.put(e.getKey(), e.getValue()[1]);
             if (sb.length() > 0) sb.append(',');
-            sb.append(e.getKey()).append(':').append(e.getValue());
+            sb.append(e.getKey()).append(':').append(e.getValue()[0]).append('x').append(e.getValue()[1]);
         }
+        spansLoaded = true;
         try {
             android.provider.Settings.Secure.putString(ctx.getContentResolver(), SPANS_KEY, sb.toString());
         } catch (Throwable t) {
             log("cover spans save: " + t);
         }
+    }
+
+    /**
+     * 내부 화면처럼 크기가 다른 버튼을 순서대로, 들어갈 수 있는 가장 위·왼쪽 빈 칸에 놓음
+     * (2줄짜리 옆 빈칸에 작은 버튼이 들어감). 반환: 항목마다 {0, 열, 줄}.
+     */
+    static int[][] pack(int[] w, int[] h, int cols) {
+        int[][] out = new int[w.length][3];
+        List<boolean[]> grid = new ArrayList<>();
+        for (int i = 0; i < w.length; i++) {
+            int iw = Math.max(1, Math.min(cols, w[i])), ih = Math.max(1, h[i]);
+            boolean placed = false;
+            for (int y = 0; !placed; y++) {
+                for (int x = 0; x + iw <= cols && !placed; x++) {
+                    if (free(grid, x, y, iw, ih)) {
+                        for (int yy = y; yy < y + ih; yy++) {
+                            while (grid.size() <= yy) grid.add(new boolean[cols]);
+                            for (int xx = x; xx < x + iw; xx++) grid.get(yy)[xx] = true;
+                        }
+                        out[i][1] = x;
+                        out[i][2] = y;
+                        placed = true;
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    private static boolean free(List<boolean[]> grid, int x, int y, int w, int h) {
+        for (int yy = y; yy < y + h; yy++) {
+            if (yy >= grid.size()) continue;
+            for (int xx = x; xx < x + w; xx++) if (grid.get(yy)[xx]) return false;
+        }
+        return true;
     }
 
     private static Context appContext() {
@@ -301,6 +355,20 @@ final class CoverQs {
                         Integer v = storedSpan(specOf(param.args[0]));
                         if (v != null) param.setResult(Math.max(1, Math.min(4, v)));
                     } catch (Throwable ignored) {
+                    }
+                }
+            });
+            n++;
+            // 크기가 다른 버튼 배치 (2줄짜리 포함): 순정 한 줄 배치를 대신함
+            Hooks.hookAllMethods(tl, "layoutTileRecords", new MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (!pagingFix) return;
+                    try {
+                        layoutPacked((ViewGroup) param.thisObject, (boolean) param.args[1]);
+                        param.setResult(null);
+                    } catch (Throwable t) {
+                        log("cover layout: " + t);
                     }
                 }
             });
@@ -336,6 +404,37 @@ final class CoverQs {
         return n;
     }
 
+    @SuppressWarnings("unchecked")
+    private static void layoutPacked(ViewGroup layout, boolean doLayout) {
+        List<Object> records = (List<Object>) Refl.getObjectField(layout, "mRecords");
+        int cols = Math.max(1, Refl.getIntField(layout, "mColumns"));
+        int cellW = Refl.getIntField(layout, "mCellWidth"), cellH = Refl.getIntField(layout, "mCellHeight");
+        int mh = Refl.getIntField(layout, "mCellMarginHorizontal"), mv = Refl.getIntField(layout, "mTileVerticalMargin");
+        int[] w = new int[records.size()], h = new int[records.size()];
+        for (int i = 0; i < w.length; i++) {
+            Object r = records.get(i);
+            w[i] = span(r);
+            h[i] = isSpecial(specOf(r)) ? 1 : storedRows(specOf(r));
+        }
+        int[][] place = pack(w, h, cols);
+        boolean rtl = layout.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        for (int i = 0; i < w.length; i++) {
+            Object r = records.get(i);
+            View tv = (View) Refl.getObjectField(r, "tileView");
+            int x = rtl ? cols - place[i][1] - w[i] : place[i][1];
+            int left = (cellW + mh) * x;
+            int right = left + w[i] * cellW + (w[i] - 1) * mh;
+            int top = (cellH + mv) * place[i][2];
+            int bottom = top + h[i] * cellH + (h[i] - 1) * mv;
+            if (doLayout) tv.layout(left, top, right, bottom);
+            else tv.setLeftTopRightBottom(left, top, right, bottom);
+            try {
+                Refl.callMethod(tv, "setPosition", i);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
     private static final String WIDE_LABEL = "qsgrid_wide_label";
     private static final int TAG_ORIG_BG = 0x7f0f0001;
 
@@ -351,11 +450,12 @@ final class CoverQs {
             Object tv = Refl.getObjectField(r, "tileView");
             if (!(tv instanceof ViewGroup)) continue;
             int sp = span(r);
+            int rows = storedRows(spec);
             android.widget.FrameLayout frame = (android.widget.FrameLayout) Refl.getObjectField(tv, "mIconFrame");
             android.widget.ImageView bg = (android.widget.ImageView) Refl.getObjectField(tv, "mBg");
             View icon = (View) Refl.getObjectField(tv, "mIcon");
             View label = frame.findViewWithTag(WIDE_LABEL);
-            if (sp <= 1) {
+            if (sp <= 1 && rows <= 1) {
                 if (label != null) {
                     frame.removeView(label);
                     Object orig = bg.getTag(TAG_ORIG_BG);
@@ -368,22 +468,28 @@ final class CoverQs {
                 continue;
             }
             int width = (sp - 1) * margin + cellW * sp;
-            int d = bg.getLayoutParams().height > 0 ? bg.getLayoutParams().height : cellH;
+            int gapV = Refl.getIntField(layout, "mTileVerticalMargin");
+            int d = bg.getLayoutParams().height > 0 && rows <= 1 ? bg.getLayoutParams().height
+                    : Math.min(cellH, Math.max(bg.getLayoutParams().width, 1));
+            if (d <= 1) d = cellH;
+            int height = rows <= 1 ? d : rows * cellH + (rows - 1) * gapV;
+            boolean tall = rows > 1;
             if (bg.getTag(TAG_ORIG_BG) == null) bg.setTag(TAG_ORIG_BG, bg.getDrawable());
             GradientDrawable pill = new GradientDrawable();
             pill.setColor(0xFFFFFFFF);
-            pill.setCornerRadius(d / 2f);
+            pill.setCornerRadius(tall ? Math.min(d / 2f, 28 * dp) : d / 2f);
             bg.setImageDrawable(pill);
             bg.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
             android.widget.FrameLayout.LayoutParams bl = (android.widget.FrameLayout.LayoutParams) bg.getLayoutParams();
             bl.width = width;
-            bl.height = d;
+            bl.height = height;
             bg.setLayoutParams(bl);
             int iconSize = icon.getLayoutParams().width > 0 ? icon.getLayoutParams().width : d;
             int iconInset = (int) (d * 0.18f);
             android.widget.FrameLayout.LayoutParams il = (android.widget.FrameLayout.LayoutParams) icon.getLayoutParams();
-            il.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
+            il.gravity = tall ? Gravity.START | Gravity.TOP : Gravity.START | Gravity.CENTER_VERTICAL;
             il.setMarginStart(iconInset);
+            il.topMargin = tall ? iconInset : 0;
             icon.setLayoutParams(il);
             TextView t = (TextView) label;
             if (t == null) {
@@ -397,15 +503,16 @@ final class CoverQs {
             }
             android.widget.FrameLayout.LayoutParams tl2 = new android.widget.FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.START | Gravity.CENTER_VERTICAL);
-            int start = iconInset + Math.min(iconSize, d) + (int) (6 * dp);
+                    tall ? Gravity.START | Gravity.BOTTOM : Gravity.START | Gravity.CENTER_VERTICAL);
+            int start = tall ? (int) (16 * dp) : iconInset + Math.min(iconSize, d) + (int) (6 * dp);
             tl2.setMarginStart(start);
+            tl2.bottomMargin = tall ? (int) (14 * dp) : 0;
             t.setMaxWidth(Math.max(0, width - start - (int) (12 * dp)));
             t.setLayoutParams(tl2);
             updateLabel(tv, t, Refl.callMethod(Refl.getObjectField(r, "tile"), "getState"));
-            frame.setLayoutParams(new android.widget.LinearLayout.LayoutParams(width, d));
+            frame.setLayoutParams(new android.widget.LinearLayout.LayoutParams(width, height));
             ((View) tv).measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(cellH, View.MeasureSpec.EXACTLY));
+                    View.MeasureSpec.makeMeasureSpec(tall ? height : cellH, View.MeasureSpec.EXACTLY));
         }
     }
 

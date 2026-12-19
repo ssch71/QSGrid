@@ -105,6 +105,8 @@ final class CoverEditor extends View {
     private final int brightnessSpan;
     /* 버튼마다 가로 칸 수 (내부처럼 크기 조절) */
     private final Map<String, Integer> spanOf = new HashMap<>();
+    /* 버튼마다 세로 줄 수 (1 또는 2, 미디어·밝기는 1) */
+    private final Map<String, Integer> rowsOf = new HashMap<>();
 
     private static final int COLS = 4, ROWS = 4;
 
@@ -131,6 +133,7 @@ final class CoverEditor extends View {
         for (Item i : items) {
             Integer v = CoverQs.storedSpan(i.spec);
             spanOf.put(i.spec, v != null ? v : i.span);
+            rowsOf.put(i.spec, CoverQs.isSpecial(i.spec) ? 1 : CoverQs.storedRows(i.spec));
         }
         readGeometry(panel);
 
@@ -240,6 +243,11 @@ final class CoverEditor extends View {
         return v != null ? v : it.span;
     }
 
+    private int rows(Item it) {
+        Integer v = rowsOf.get(it.spec);
+        return v != null && !CoverQs.isSpecial(it.spec) ? v : 1;
+    }
+
     private static int minSpan(Item it) {
         return CoverQs.isSpecial(it.spec) ? 2 : 1;
     }
@@ -248,10 +256,10 @@ final class CoverEditor extends View {
         List<String> now = new ArrayList<>();
         for (Item i : items) now.add(i.spec);
         // 크기: 기본과 다른 것만 저장
-        Map<String, Integer> sizes = new HashMap<>();
+        Map<String, int[]> sizes = new HashMap<>();
         for (Item i : items) {
-            int sp = span(i);
-            if (sp != i.span) sizes.put(i.spec, sp);
+            int sp = span(i), r = rows(i);
+            if (sp != i.span || r != 1) sizes.put(i.spec, new int[]{sp, r});
         }
         CoverQs.saveSpans(getContext(), sizes);
         if (now.equals(original)) {
@@ -306,9 +314,11 @@ final class CoverEditor extends View {
         slots.clear();
         int[] spans = new int[items.size()];
         for (int i = 0; i < spans.length; i++) spans[i] = span(items.get(i));
-        int[][] place = CoverQs.flow(spans, COLS, CoverQs.ONE_PAGE_ROWS); // 내부처럼 한 장 + 세로 스크롤
+        int[] hs = new int[items.size()];
+        for (int i = 0; i < hs.length; i++) hs[i] = rows(items.get(i));
+        int[][] place = CoverQs.pack(spans, hs, COLS); // 내부처럼 한 장 + 세로 스크롤, 크기 다른 버튼 채우기
         contentRows = 0;
-        for (int[] pl : place) contentRows = Math.max(contentRows, pl[2] + 1);
+        for (int i = 0; i < place.length; i++) contentRows = Math.max(contentRows, place[i][2] + hs[i]);
         int pages = 1;
         for (int i = 0; i < items.size(); i++) {
             Slot s = new Slot();
@@ -499,7 +509,7 @@ final class CoverEditor extends View {
         for (Slot s : slots) {
             gridScroll = Math.max(0, Math.min(maxGridScroll(), gridScroll));
             float left = gridArea.left + s.x * cellW, top = gridArea.top + s.y * cellH - gridScroll;
-            s.rect.set(left, top, left + span(s.item) * cellW, top + cellH);
+            s.rect.set(left, top, left + span(s.item) * cellW, top + rows(s.item) * cellH);
             if (s.rect.bottom < gridArea.top - 12 * dp || s.rect.top > gridArea.bottom + 4 * dp) continue;
             if (drag != null && s.item == drag) continue;
             drawEditTile(c, s.item, s.rect, 1f);
@@ -509,8 +519,8 @@ final class CoverEditor extends View {
         drawAddButton(c);
 
         if (drag != null) {
-            RectF r = new RectF(dragX - span(drag) * cellW / 2, dragY - cellH / 2,
-                    dragX + span(drag) * cellW / 2, dragY + cellH / 2);
+            RectF r = new RectF(dragX - span(drag) * cellW / 2, dragY - rows(drag) * cellH / 2,
+                    dragX + span(drag) * cellW / 2, dragY + rows(drag) * cellH / 2);
             drawEditTile(c, drag, r, 1.08f);
         }
     }
@@ -519,19 +529,31 @@ final class CoverEditor extends View {
     private void drawEditTile(Canvas c, Item it, RectF cell, float scale) {
         float d = tileD * scale;
         int sp = span(it);
+        boolean tall = rows(it) > 1;
         boolean wide = sp > 1;
         float sideInset = (cellW - tileD) / 2;
-        RectF body = wide
+        float vInset = (cellH - tileD) / 2;
+        RectF body = tall
+                ? new RectF(cell.left + sideInset, cell.top + vInset, cell.right - sideInset, cell.bottom - vInset)
+                : wide
                 ? new RectF(cell.left + sideInset, cell.centerY() - d / 2, cell.right - sideInset, cell.centerY() + d / 2)
                 : new RectF(cell.centerX() - d / 2, cell.centerY() - d / 2, cell.centerX() + d / 2, cell.centerY() + d / 2);
-        float rad = d / 2;
+        float rad = tall ? Math.min(d / 2, 24 * dp) : d / 2;
         paint.setStyle(Paint.Style.FILL);
         boolean special = CoverQs.isSpecial(it.spec);
         paint.setColor(!special && it.on ? 0xFFF5F5F5 : 0x40FFFFFF);
         c.drawRoundRect(body, rad, rad, paint);
 
         int fg = !special && it.on ? 0xFF1A1A1A : 0xFFFFFFFF;
-        if (wide) {
+        if (tall) {
+            // 2줄: 아이콘 왼쪽 위, 이름 왼쪽 아래 (내부 화면처럼)
+            float is = Math.min(d * 0.42f, 24 * dp);
+            if (it.icon != null) drawIcon(c, it.icon, body.left + 14 * dp, body.top + 14 * dp, is, fg);
+            Paint t = textPaint(14, true);
+            t.setColor(fg);
+            String l = TextUtils.ellipsize(it.label, text, body.width() - 28 * dp, TextUtils.TruncateAt.END).toString();
+            c.drawText(l, body.left + 14 * dp, body.bottom - 14 * dp, t);
+        } else if (wide) {
             float is = Math.min(d * 0.42f, 22 * dp);
             float ix = body.left + d * 0.3f, cy = body.centerY();
             if (CoverQs.MEDIA.equals(it.spec)) drawNote(c, ix + is / 2, cy, is);
@@ -556,7 +578,7 @@ final class CoverEditor extends View {
         paint.setStrokeWidth(3 * dp);
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setColor(0xE6FFFFFF);
-        float hr = rad + 3 * dp;
+        float hr = Math.min(rad, d / 2) + 3 * dp;
         RectF arc = new RectF(body.right - 2 * hr + 3 * dp, body.bottom - 2 * hr + 3 * dp, body.right + 3 * dp, body.bottom + 3 * dp);
         c.drawArc(arc, 20, 50, false, paint);
         paint.setStyle(Paint.Style.FILL);
@@ -572,8 +594,8 @@ final class CoverEditor extends View {
     /** 이 칸의 크기 손잡이(오른쪽 아래) 영역인지 */
     private boolean onHandle(Slot s, float x, float y) {
         float sideInset = (cellW - tileD) / 2;
-        float right = s.rect.right - (span(s.item) > 1 ? sideInset : (cellW - tileD) / 2);
-        float bottom = s.rect.centerY() + tileD / 2;
+        float right = s.rect.right - sideInset;
+        float bottom = rows(s.item) > 1 ? s.rect.bottom - (cellH - tileD) / 2 : s.rect.centerY() + tileD / 2;
         float r = 18 * dp;
         return Math.abs(x - right) < r && Math.abs(y - bottom) < r;
     }
@@ -677,7 +699,7 @@ final class CoverEditor extends View {
     /* ---------- 터치 ---------- */
     private static final int T_NONE = 0, T_GRID = 1, T_PAGE = 3, T_DRAG = 5, T_BTN = 6, T_ADD = 7, T_ADDSCROLL = 8, T_RESIZE = 9;
     private Item resizing;
-    private float resizeLeft;
+    private float resizeLeft, resizeTop;
     private int touch = T_NONE;
     private float downX, downY, lastY, dragX, dragY;
     private Item drag;
@@ -704,6 +726,7 @@ final class CoverEditor extends View {
                         touch = T_RESIZE;
                         resizing = h.item;
                         resizeLeft = h.rect.left;
+                        resizeTop = h.rect.top;
                         return true;
                     }
                     Slot s = slotAt(x, y);
@@ -719,7 +742,7 @@ final class CoverEditor extends View {
             case MotionEvent.ACTION_MOVE: {
                 float dx = x - downX, dy = y - downY;
                 if (touch == T_RESIZE) {
-                    resizeTo(x);
+                    resizeTo(x, y);
                     return true;
                 }
                 if (touch == T_DRAG) {
@@ -803,14 +826,20 @@ final class CoverEditor extends View {
         }
     }
 
-    /** 손잡이를 끈 위치까지 칸 수 (1~4, 미디어·밝기는 2~4) */
-    private void resizeTo(float x) {
+    /**
+     * 손잡이를 끈 위치까지 크기. 줄×칸: 1×1~1×4, 2×2~2×4 (내부 화면처럼).
+     * 미디어·밝기는 1줄에 2~4칸.
+     */
+    private void resizeTo(float x, float y) {
         Item it = resizing;
         if (it == null) return;
-        int want = Math.round((x - resizeLeft) / cellW + 0.25f);
-        want = Math.max(minSpan(it), Math.min(COLS, want));
-        if (want != span(it)) {
-            spanOf.put(it.spec, want);
+        int wantCols = Math.max(minSpan(it), Math.min(COLS, Math.round((x - resizeLeft) / cellW + 0.25f)));
+        int wantRows = CoverQs.isSpecial(it.spec) ? 1
+                : Math.max(1, Math.min(2, Math.round((y - resizeTop) / cellH + 0.2f)));
+        if (wantRows > 1 && wantCols < 2) wantCols = 2;
+        if (wantCols != span(it) || wantRows != rows(it)) {
+            spanOf.put(it.spec, wantCols);
+            rowsOf.put(it.spec, wantRows);
             performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
             layoutItems();
             invalidate();
@@ -930,6 +959,7 @@ final class CoverEditor extends View {
     private void add(Item it) {
         items.add(it);
         if (!spanOf.containsKey(it.spec)) spanOf.put(it.spec, it.span);
+        if (!rowsOf.containsKey(it.spec)) rowsOf.put(it.spec, 1);
         rebuildAvail();
         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         addMode = false;
