@@ -89,6 +89,6 @@
     <string name="cover_paging_summary">外螢幕快速面板按鈕放不下時，不捨棄，放到下一頁。</string>
     <string name="cover_edit_title">外螢幕快速面板編輯按鈕</string>
     <string name="cover_edit_summary">在外螢幕快速面板底部顯示編輯按鈕，可直接在外螢幕新增、移除和排序按鈕。</string>
-    <string name="noti_unify_title">統一「更多通知」背景</string>
-    <string name="noti_unify_summary">折疊的「更多通知」卡片使用與其他通知相同的模糊和透明度，而非淺灰色。</string>
+    <string name="noti_unify_title">統一通知背景</string>
+    <string name="noti_unify_summary">折疊的「更多通知」卡片和應用程式自繪的通知(如電信數據用量)也使用與其他通知相同的模糊和透明度。應用程式設定顏色的通知維持不變。</string>
 </resources>

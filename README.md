@@ -60,9 +60,12 @@ Author: ssch71
 - **페이지 넘김 조작감**: 페이지가 여러 개면 좌우 스와이프는 페이지만 넘기고(끝에서 알림 화면으로 넘어가지 않음), 세로는 순정대로 패널에 넘겨요. 더 짧게 밀거나 살짝 튕겨도 넘어가요.
 - `adb logcat -s QSGrid`: `cover qs hooks: N`, `cover edit button added`, `cover pages A -> B`, `cover editor opened`, `cover tiles saved`, `cover panel refreshed`.
 
-## "알림 더보기" 배경 통일
+## 알림 배경 통일
 
-설정 → **"알림 더보기" 배경 통일**(기본 켬). 순정은 접힌 "알림 더보기"(중요하지 않은 알림 묶음) 카드만 배경 투명도를 따로 낮춰서(다크 56 / 라이트 102) 다른 알림보다 연한 회색으로 보여요. `ActivatableNotificationView#updateInsignificantAlpha`에 항상 1을 넘겨 다른 알림과 같은 투명도(사용자 알림 투명도)를 쓰게 해요.
+설정 → **알림 배경 통일**(기본 켬). 모든 알림 카드를 같은 블러·투명도로 맞춰요.
+
+- 접힌 "알림 더보기"(중요하지 않은 알림 묶음): 순정은 이것만 배경 투명도를 낮춰요(다크 56 / 라이트 102). `ActivatableNotificationView#updateInsignificantAlpha`에 항상 1을 넘겨 사용자 알림 투명도로 맞춰요.
+- 앱이 직접 그린 커스텀 알림(예: KT 데이터 사용량): 순정은 `NotificationColorPicker.isCustom`이면 `isBlurBackground`에서 블러를, `isNeedToUpdated`에서 배경 투명도를 빼요. 이 두 곳 안에서만 커스텀이 아닌 것처럼 보이게 해서(글씨색 등 다른 판정은 그대로) 블러·투명도를 맞춰요. 앱이 색을 입힌(colorized) 알림은 그대로 둬요.
 
 ## 세로 화면 Now Bar 왼쪽 정렬
 

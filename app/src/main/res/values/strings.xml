@@ -90,6 +90,6 @@
     <string name="cover_paging_summary">When the cover screen quick panel has more buttons than fit, put the rest on the next page instead of dropping them.</string>
     <string name="cover_edit_title">Cover quick panel edit button</string>
     <string name="cover_edit_summary">Show an Edit button at the bottom of the cover screen quick panel to add, remove and reorder buttons right on the cover screen.</string>
-    <string name="noti_unify_title">Same background for "More notifications"</string>
-    <string name="noti_unify_summary">Give the collapsed "More notifications" card the same blur and opacity as other notifications instead of a lighter grey.</string>
+    <string name="noti_unify_title">Same background for all notifications</string>
+    <string name="noti_unify_summary">Give the collapsed "More notifications" card and app-drawn custom notifications (like carrier data usage) the same blur and opacity as other notifications. Notifications with their own color are left as is.</string>
 </resources>
