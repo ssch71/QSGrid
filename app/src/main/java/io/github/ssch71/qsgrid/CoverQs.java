@@ -655,6 +655,7 @@ final class CoverQs {
             // 2줄이면 순정 커버 플레이어 대신 내부 화면 플레이어 레이아웃으로
             boolean big = rows > 1;
             if (CoverMedia.big != big) tv.post(() -> CoverMedia.setBig(big));
+            CoverMedia.compact(tv, big && cols <= 2);
         }
         boolean vertical = BRIGHTNESS.equals(spec) && cols == 1 && rows > 1;
         if (BRIGHTNESS.equals(spec) && tv.getChildCount() > 0) {

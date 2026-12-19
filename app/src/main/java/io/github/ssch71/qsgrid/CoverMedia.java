@@ -284,6 +284,49 @@ final class CoverMedia {
         }
     }
 
+    private static final int TAG_COMPACT = 0x7f0f0004;
+
+    /**
+     * 2×2 (좁은 2줄): 내부 화면 2×2 미디어처럼 시간 줄과 출력 기기 이름은 빼고(아이콘만), 제목은 왼쪽 정렬.
+     * 순정이 다시 그릴 때 되돌릴 수 있어 칸을 잴 때마다 다시 맞춤.
+     */
+    static void compact(ViewGroup tile, boolean on) {
+        try {
+            android.content.res.Resources r = tile.getResources();
+            View time = find(tile, r, "sec_notification_media_progress_time");
+            View device = find(tile, r, "sec_device_name");
+            View title = find(tile, r, "sec_header_title");
+            View wrap = find(tile, r, "sec_header_text_wrapper");
+            boolean was = tile.getTag(TAG_COMPACT) != null;
+            if (on) {
+                if (time != null && time.getVisibility() != View.GONE) time.setVisibility(View.GONE);
+                if (device != null && device.getVisibility() != View.GONE) device.setVisibility(View.GONE);
+                if (title instanceof android.widget.TextView) {
+                    android.widget.TextView t = (android.widget.TextView) title;
+                    if (t.getGravity() != (Gravity.START | Gravity.CENTER_VERTICAL)) t.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+                    if (t.getEllipsize() != android.text.TextUtils.TruncateAt.END) t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                }
+                if (wrap instanceof android.widget.LinearLayout && ((android.widget.LinearLayout) wrap).getGravity() != (Gravity.START | Gravity.CENTER_VERTICAL)) {
+                    ((android.widget.LinearLayout) wrap).setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+                }
+                tile.setTag(TAG_COMPACT, Boolean.TRUE);
+            } else if (was) {
+                if (time != null) time.setVisibility(View.VISIBLE);
+                if (device != null) device.setVisibility(View.VISIBLE);
+                if (title instanceof android.widget.TextView) ((android.widget.TextView) title).setGravity(Gravity.CENTER);
+                if (wrap instanceof android.widget.LinearLayout) ((android.widget.LinearLayout) wrap).setGravity(Gravity.CENTER);
+                tile.setTag(TAG_COMPACT, null);
+            }
+        } catch (Throwable t) {
+            Hooks.log("cover media compact: " + t);
+        }
+    }
+
+    private static View find(View root, android.content.res.Resources r, String name) {
+        int id = r.getIdentifier(name, "id", SYSUI);
+        return id != 0 ? root.findViewById(id) : null;
+    }
+
     private static void restorePad(ViewGroup list, HeaderState st) {
         if (st.basePad >= 0 && list.getPaddingTop() == st.appliedPad) {
             list.setPadding(list.getPaddingLeft(), st.basePad, list.getPaddingRight(), list.getPaddingBottom());
