@@ -377,6 +377,11 @@ final class CoverMedia {
             }
 
             @Override
+            public void onMetadataChanged(android.media.MediaMetadata metadata) {
+                pick();
+            }
+
+            @Override
             public void onSessionDestroyed() {
                 pick();
             }
@@ -397,10 +402,19 @@ final class CoverMedia {
             pick();
         }
 
+        /** 세션마다 콜백을 걸어 둠: 멈춤 -> 재생처럼 상태만 바뀌어도 다시 고름 */
+        final java.util.Map<android.media.session.MediaSession.Token, MediaController> watched = new java.util.HashMap<>();
+
         void pick() {
             MediaController best = null;
+            java.util.Set<android.media.session.MediaSession.Token> alive = new java.util.HashSet<>();
             try {
                 for (MediaController c : msm.getActiveSessions(null)) {
+                    alive.add(c.getSessionToken());
+                    if (!watched.containsKey(c.getSessionToken())) {
+                        watched.put(c.getSessionToken(), c);
+                        c.registerCallback(cb, main);
+                    }
                     PlaybackState s = c.getPlaybackState();
                     if (c.getMetadata() == null || s == null) continue;
                     int st = s.getState();
@@ -411,15 +425,18 @@ final class CoverMedia {
                     if (best == null && st != PlaybackState.STATE_NONE && st != PlaybackState.STATE_STOPPED
                             && st != PlaybackState.STATE_ERROR) best = c;
                 }
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                Hooks.log("cover media sessions: " + t);
             }
-            boolean same = best == null ? current == null
-                    : current != null && best.getSessionToken().equals(current.getSessionToken());
-            if (!same) {
-                if (current != null) current.unregisterCallback(cb);
-                current = best;
-                if (current != null) current.registerCallback(cb, main);
+            for (java.util.Iterator<java.util.Map.Entry<android.media.session.MediaSession.Token, MediaController>> it =
+                         watched.entrySet().iterator(); it.hasNext(); ) {
+                java.util.Map.Entry<android.media.session.MediaSession.Token, MediaController> e = it.next();
+                if (!alive.contains(e.getKey())) {
+                    e.getValue().unregisterCallback(cb);
+                    it.remove();
+                }
             }
+            current = best;
             for (int i = listeners.size() - 1; i >= 0; i--) {
                 View v = listeners.get(i).get();
                 if (v == null) listeners.remove(i);
