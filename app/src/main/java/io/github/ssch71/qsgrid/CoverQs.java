@@ -77,6 +77,7 @@ final class CoverQs {
             log("cover span lookup failed: " + t);
         }
         n += hookPaging(cl);
+        n += hookSpans(cl);
         n += hookIndicator(cl);
         n += hookPanel(cl);
         n += hookController(cl);
@@ -143,14 +144,13 @@ final class CoverQs {
         int rows = Math.max(1, Refl.getIntField(p0, "mMaxAllowedRows"));
         int cols = 4;
         int cells = rows * cols;
-        int specialSpan = 0, regular = 0;
-        for (Object t : tiles) {
-            if (isSpecial(specOf(t))) specialSpan += span(t);
-            else regular++;
-        }
-        int cap0 = Math.max(0, cells - specialSpan);
-        int extra = Math.max(0, regular - cap0);
-        int count = 1 + (extra + cells - 1) / cells;
+        int[] spans = new int[tiles.size()];
+        for (int i = 0; i < spans.length; i++) spans[i] = span(tiles.get(i));
+        int[][] place = flow(spans, cols, rows);
+        int count = 1;
+        for (int[] pl1 : place) count = Math.max(count, pl1[0] + 1);
+        int specialSpan = 0;
+        for (Object t : tiles) if (isSpecial(specOf(t))) specialSpan += span(t);
 
         Refl.setBooleanField(pl, "mDistributeTiles", false);
         Refl.setIntField(pl, "mLastMaxHeight", pageH);
@@ -169,20 +169,10 @@ final class CoverQs {
             while (pages.size() > count) pages.remove(pages.size() - 1);
         }
 
-        int page = 0, used = 0, cap = cap0;
-        for (Object t : tiles) {
-            if (isSpecial(specOf(t))) {
-                Refl.callMethod(p0, "addTile", t);
-                continue;
-            }
-            if (used >= cap) {
-                page++;
-                used = 0;
-                cap = cells;
-            }
-            if (page >= pages.size()) break;
-            Refl.callMethod(pages.get(page), "addTile", t);
-            used++;
+        for (int i = 0; i < tiles.size(); i++) {
+            int pg = place[i][0];
+            if (pg >= pages.size()) break;
+            Refl.callMethod(pages.get(pg), "addTile", tiles.get(i));
         }
         for (Object p : pages) {
             Refl.setIntField(p, "mRows", rows);
@@ -205,6 +195,222 @@ final class CoverQs {
             if (indicator != null) updateFooter(pl, indicator);
             log("cover pages " + before + " -> " + pages.size() + " (tiles=" + tiles.size()
                     + " specialSpan=" + specialSpan + " cells=" + cells + ")");
+        }
+    }
+
+    /**
+     * 순서대로 줄을 채우고(칸이 모자라면 다음 줄), 줄이 넘치면 다음 페이지. 순정 SubscreenTileLayout 의
+     * 줄 채우기와 같은 방식이라 화면 배치와 맞음. 반환: 항목마다 {페이지, 열, 줄}.
+     */
+    static int[][] flow(int[] spans, int cols, int rows) {
+        int[][] out = new int[spans.length][3];
+        int page = 0, x = 0, y = 0;
+        for (int i = 0; i < spans.length; i++) {
+            int sp = Math.max(1, Math.min(cols, spans[i]));
+            if (x + sp > cols) {
+                x = 0;
+                y++;
+            }
+            if (y >= rows) {
+                page++;
+                x = 0;
+                y = 0;
+            }
+            out[i][0] = page;
+            out[i][1] = x;
+            out[i][2] = y;
+            x += sp;
+            if (x >= cols) {
+                x = 0;
+                y++;
+            }
+        }
+        return out;
+    }
+
+    /* ---------- 버튼 크기(가로 칸 수): Settings.Secure qsgrid_cover_spans = "spec:칸,spec:칸" ---------- */
+    static final String SPANS_KEY = "qsgrid_cover_spans";
+    private static final java.util.concurrent.ConcurrentHashMap<String, Integer> spans = new java.util.concurrent.ConcurrentHashMap<>();
+    private static volatile boolean spansLoaded;
+
+    static void loadSpans(Context ctx) {
+        if (spansLoaded || ctx == null) return;
+        try {
+            String v = android.provider.Settings.Secure.getString(ctx.getContentResolver(), SPANS_KEY);
+            spans.clear();
+            if (v != null) {
+                for (String part : v.split(",")) {
+                    int i = part.lastIndexOf(':');
+                    if (i <= 0) continue;
+                    try {
+                        spans.put(part.substring(0, i), Integer.parseInt(part.substring(i + 1)));
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            }
+            spansLoaded = true;
+        } catch (Throwable t) {
+            log("cover spans load: " + t);
+        }
+    }
+
+    static Integer storedSpan(String spec) {
+        return spec == null ? null : spans.get(spec);
+    }
+
+    static void saveSpans(Context ctx, Map<String, Integer> m) {
+        spans.clear();
+        spans.putAll(m);
+        spansLoaded = true;
+        StringBuilder sb = new StringBuilder();
+        for (Map.Entry<String, Integer> e : m.entrySet()) {
+            if (sb.length() > 0) sb.append(',');
+            sb.append(e.getKey()).append(':').append(e.getValue());
+        }
+        try {
+            android.provider.Settings.Secure.putString(ctx.getContentResolver(), SPANS_KEY, sb.toString());
+        } catch (Throwable t) {
+            log("cover spans save: " + t);
+        }
+    }
+
+    private static Context appContext() {
+        try {
+            Class<?> at = Class.forName("android.app.ActivityThread");
+            return (Context) at.getMethod("currentApplication").invoke(null);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static int hookSpans(ClassLoader cl) {
+        int n = 0;
+        try {
+            Class<?> tl = Refl.findClass(TILE_LAYOUT, cl);
+            Hooks.hookAllMethods(tl, "getColumnSpan", new MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    try {
+                        if (!spansLoaded) loadSpans(appContext());
+                        Integer v = storedSpan(specOf(param.args[0]));
+                        if (v != null) param.setResult(Math.max(1, Math.min(4, v)));
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+            n++;
+            // 넓은 버튼: 알약 배경 + 왼쪽 아이콘 + 이름 (내부 화면처럼)
+            Hooks.findAndHookMethod(tl, "onMeasure", int.class, int.class, new MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    try {
+                        styleWide((ViewGroup) param.thisObject);
+                    } catch (Throwable t) {
+                        log("cover wide style: " + t);
+                    }
+                }
+            });
+            n++;
+            Class<?> base = Refl.findClass("com.android.systemui.qs.tileimpl.SecQSTileBaseView", cl);
+            Hooks.hookAllMethods(base, "handleStateChanged", new MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    try {
+                        Object frame = Refl.getObjectField(param.thisObject, "mIconFrame");
+                        View label = ((View) frame).findViewWithTag(WIDE_LABEL);
+                        if (label instanceof TextView) updateLabel(param.thisObject, (TextView) label, param.args[0]);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+            n++;
+        } catch (Throwable t) {
+            log("cover span hooks failed: " + t);
+        }
+        return n;
+    }
+
+    private static final String WIDE_LABEL = "qsgrid_wide_label";
+    private static final int TAG_ORIG_BG = 0x7f0f0001;
+
+    @SuppressWarnings("unchecked")
+    private static void styleWide(ViewGroup layout) {
+        List<Object> records = (List<Object>) Refl.getObjectField(layout, "mRecords");
+        int cellW = Refl.getIntField(layout, "mCellWidth"), cellH = Refl.getIntField(layout, "mCellHeight");
+        int margin = Refl.getIntField(layout, "mCellMarginHorizontal");
+        float dp = layout.getResources().getDisplayMetrics().density;
+        for (Object r : records) {
+            String spec = specOf(r);
+            if (isSpecial(spec)) continue;
+            Object tv = Refl.getObjectField(r, "tileView");
+            if (!(tv instanceof ViewGroup)) continue;
+            int sp = span(r);
+            android.widget.FrameLayout frame = (android.widget.FrameLayout) Refl.getObjectField(tv, "mIconFrame");
+            android.widget.ImageView bg = (android.widget.ImageView) Refl.getObjectField(tv, "mBg");
+            View icon = (View) Refl.getObjectField(tv, "mIcon");
+            View label = frame.findViewWithTag(WIDE_LABEL);
+            if (sp <= 1) {
+                if (label != null) {
+                    frame.removeView(label);
+                    Object orig = bg.getTag(TAG_ORIG_BG);
+                    if (orig instanceof android.graphics.drawable.Drawable) bg.setImageDrawable((android.graphics.drawable.Drawable) orig);
+                    android.widget.FrameLayout.LayoutParams il = (android.widget.FrameLayout.LayoutParams) icon.getLayoutParams();
+                    il.gravity = Gravity.CENTER;
+                    il.setMarginStart(0);
+                    icon.setLayoutParams(il);
+                }
+                continue;
+            }
+            int width = (sp - 1) * margin + cellW * sp;
+            int d = bg.getLayoutParams().height > 0 ? bg.getLayoutParams().height : cellH;
+            if (bg.getTag(TAG_ORIG_BG) == null) bg.setTag(TAG_ORIG_BG, bg.getDrawable());
+            GradientDrawable pill = new GradientDrawable();
+            pill.setColor(0xFFFFFFFF);
+            pill.setCornerRadius(d / 2f);
+            bg.setImageDrawable(pill);
+            bg.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
+            android.widget.FrameLayout.LayoutParams bl = (android.widget.FrameLayout.LayoutParams) bg.getLayoutParams();
+            bl.width = width;
+            bl.height = d;
+            bg.setLayoutParams(bl);
+            int iconSize = icon.getLayoutParams().width > 0 ? icon.getLayoutParams().width : d;
+            int iconInset = (int) (d * 0.18f);
+            android.widget.FrameLayout.LayoutParams il = (android.widget.FrameLayout.LayoutParams) icon.getLayoutParams();
+            il.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
+            il.setMarginStart(iconInset);
+            icon.setLayoutParams(il);
+            TextView t = (TextView) label;
+            if (t == null) {
+                t = new TextView(frame.getContext());
+                t.setTag(WIDE_LABEL);
+                t.setSingleLine(true);
+                t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+                t.setTypeface(android.graphics.Typeface.create("sec", android.graphics.Typeface.BOLD));
+                frame.addView(t);
+            }
+            android.widget.FrameLayout.LayoutParams tl2 = new android.widget.FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.START | Gravity.CENTER_VERTICAL);
+            int start = iconInset + Math.min(iconSize, d) + (int) (6 * dp);
+            tl2.setMarginStart(start);
+            t.setMaxWidth(Math.max(0, width - start - (int) (12 * dp)));
+            t.setLayoutParams(tl2);
+            updateLabel(tv, t, Refl.callMethod(Refl.getObjectField(r, "tile"), "getState"));
+            frame.setLayoutParams(new android.widget.LinearLayout.LayoutParams(width, d));
+            ((View) tv).measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(cellH, View.MeasureSpec.EXACTLY));
+        }
+    }
+
+    private static void updateLabel(Object tileView, TextView t, Object state) {
+        if (state == null) return;
+        try {
+            Object label = Refl.getObjectField(state, "label");
+            t.setText(label instanceof CharSequence ? (CharSequence) label : "");
+            boolean on = Refl.getIntField(state, "state") == 2;
+            t.setTextColor(on ? 0xFF1A1A1A : 0xFFFFFFFF);
+        } catch (Throwable ignored) {
         }
     }
 
@@ -305,6 +511,10 @@ final class CoverQs {
         b.setVisibility(editButton ? View.VISIBLE : View.GONE);
         buttons.put(panel, b);
         log("cover edit button added");
+    }
+
+    static View editButtonOf(View panel) {
+        return buttons.get(panel);
     }
 
     static void onPrefs() {

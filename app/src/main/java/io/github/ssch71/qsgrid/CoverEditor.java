@@ -103,6 +103,8 @@ final class CoverEditor extends View {
     private final List<Item> avail = new ArrayList<>();
     private final Map<String, Item> known = new HashMap<>();
     private final int brightnessSpan;
+    /* 버튼마다 가로 칸 수 (내부처럼 크기 조절) */
+    private final Map<String, Integer> spanOf = new HashMap<>();
 
     private static final int COLS = 4, ROWS = 4;
 
@@ -125,6 +127,12 @@ final class CoverEditor extends View {
         for (Object t : (Collection<?>) Refl.callMethod(host, "getTiles")) learn(t);
         for (Object s : (List<?>) Refl.callMethod(host, "getSpecs")) original.add(String.valueOf(s));
         for (String s : original) items.add(itemFor(s));
+        CoverQs.loadSpans(ctx);
+        for (Item i : items) {
+            Integer v = CoverQs.storedSpan(i.spec);
+            spanOf.put(i.spec, v != null ? v : i.span);
+        }
+        readGeometry(panel);
 
         Object main = CoverQs.mainHost.get();
         if (main != null) {
@@ -227,10 +235,30 @@ final class CoverEditor extends View {
         });
     }
 
+    private int span(Item it) {
+        Integer v = spanOf.get(it.spec);
+        return v != null ? v : it.span;
+    }
+
+    private static int minSpan(Item it) {
+        return CoverQs.isSpecial(it.spec) ? 2 : 1;
+    }
+
     private void save() {
         List<String> now = new ArrayList<>();
         for (Item i : items) now.add(i.spec);
-        if (now.equals(original)) return;
+        // 크기: 기본과 다른 것만 저장
+        Map<String, Integer> sizes = new HashMap<>();
+        for (Item i : items) {
+            int sp = span(i);
+            if (sp != i.span) sizes.put(i.spec, sp);
+        }
+        CoverQs.saveSpans(getContext(), sizes);
+        if (now.equals(original)) {
+            View p = panel.get();
+            if (p != null) p.postDelayed(this::refreshPanel, 200);
+            return;
+        }
         try {
             Refl.callMethod(host, "changeTilesByUser", new ArrayList<>(original), now);
             CoverQs.log("cover tiles saved: " + now);
@@ -270,44 +298,21 @@ final class CoverEditor extends View {
 
     private void layoutItems() {
         slots.clear();
-        int cells = COLS * ROWS, specialSpan = 0;
-        for (Item i : items) if (CoverQs.isSpecial(i.spec)) specialSpan += i.span;
-        int cap = Math.max(0, cells - specialSpan);
-        int page = 0, used = 0;
-        int[] cx = new int[64], cy = new int[64];
-        for (int idx = 0; idx < items.size(); idx++) {
-            Item it = items.get(idx);
-            int p;
-            if (CoverQs.isSpecial(it.spec)) {
-                p = 0;
-            } else {
-                if (used >= cap) {
-                    page++;
-                    used = 0;
-                    cap = cells;
-                }
-                p = page;
-                used++;
-            }
-            if (p >= cx.length) break;
-            if (cx[p] + it.span > COLS) {
-                cx[p] = 0;
-                cy[p]++;
-            }
+        int[] spans = new int[items.size()];
+        for (int i = 0; i < spans.length; i++) spans[i] = span(items.get(i));
+        int[][] place = CoverQs.flow(spans, COLS, ROWS);
+        int pages = 1;
+        for (int i = 0; i < items.size(); i++) {
             Slot s = new Slot();
-            s.item = it;
-            s.index = idx;
-            s.page = p;
-            s.x = cx[p];
-            s.y = cy[p];
+            s.item = items.get(i);
+            s.index = i;
+            s.page = place[i][0];
+            s.x = place[i][1];
+            s.y = place[i][2];
             slots.add(s);
-            cx[p] += it.span;
-            if (cx[p] >= COLS) {
-                cx[p] = 0;
-                cy[p]++;
-            }
+            pages = Math.max(pages, s.page + 1);
         }
-        pageCount = Math.max(1, page + 1);
+        pageCount = pages;
         if (curPage > pageCount - 1) curPage = pageCount - 1;
     }
 
@@ -354,6 +359,41 @@ final class CoverEditor extends View {
         return result;
     }
 
+    /* 커버 패널의 실제 버튼 영역(카메라 위)과 편집 버튼 자리 (창 좌표) */
+    private final android.graphics.Rect pagerWin = new android.graphics.Rect(), editWin = new android.graphics.Rect();
+
+    private void readGeometry(View panel) {
+        try {
+            View pager = findByClass(panel, "SubscreenPagedTileLayout");
+            if (pager != null) {
+                int[] l = new int[2];
+                pager.getLocationInWindow(l);
+                pagerWin.set(l[0], l[1], l[0] + pager.getWidth(), l[1] + pager.getHeight());
+            }
+            View b = CoverQs.editButtonOf(panel);
+            if (b != null && b.isShown()) {
+                int[] l = new int[2];
+                b.getLocationInWindow(l);
+                editWin.set(l[0], l[1], l[0] + b.getWidth(), l[1] + b.getHeight());
+            }
+            CoverQs.log("cover editor geometry: pager=" + pagerWin + " edit=" + editWin);
+        } catch (Throwable t) {
+            CoverQs.log("cover editor geometry: " + t);
+        }
+    }
+
+    private static View findByClass(View v, String simpleName) {
+        if (v.getClass().getSimpleName().equals(simpleName)) return v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View f = findByClass(g.getChildAt(i), simpleName);
+                if (f != null) return f;
+            }
+        }
+        return null;
+    }
+
     private void measureAreas() {
         dp = getResources().getDisplayMetrics().density;
         float w = getWidth(), h = usableBottom();
@@ -365,12 +405,28 @@ final class CoverEditor extends View {
         float rw = t.measureText(CoverQs.Labels.reset()) + 32 * dp;
         resetBtn.set(pad, top, pad + rw, top + bh);
         hintY = doneBtn.bottom + 20 * dp;
-        float addH = 36 * dp;
+        int[] me = new int[2];
+        getLocationInWindow(me);
+        float addH = 34 * dp;
         String addLabel = CoverQs.Labels.addItem();
-        float aw = textPaint(14, true).measureText(addLabel) + 40 * dp;
-        addBtn.set(w / 2 - aw / 2, h - addH - 2 * dp, w / 2 + aw / 2, h - 2 * dp);
+        float aw = textPaint(14, true).measureText(addLabel) + 44 * dp;
         float gridTop = hintY + 10 * dp;
-        float gridBottom = addBtn.top - 16 * dp;
+        float gridBottom;
+        if (!pagerWin.isEmpty()) {
+            // 순정 패널 버튼 영역 아래 끝까지 (플립5 커버는 그 아래 오른쪽이 카메라)
+            gridBottom = pagerWin.bottom - me[1] - 14 * dp;
+        } else {
+            gridBottom = h - addH - 22 * dp;
+        }
+        if (!editWin.isEmpty()) {
+            // "항목 추가"는 편집 버튼 자리(왼쪽 아래, 보이는 곳)에
+            float cy = editWin.centerY() - me[1];
+            float left = editWin.left - me[0];
+            addBtn.set(left, cy - addH / 2, left + aw, cy + addH / 2);
+        } else {
+            addBtn.set(12 * dp, h - addH - 2 * dp, 12 * dp + aw, h - 2 * dp);
+        }
+        gridBottom = Math.min(gridBottom, addBtn.top - 14 * dp);
         cellW = (w - 2 * pad) / COLS;
         cellH = Math.min(cellW, (gridBottom - gridTop) / ROWS);
         float gw = cellW * COLS;
@@ -427,7 +483,7 @@ final class CoverEditor extends View {
         for (Slot s : slots) {
             float dx = (s.page - pageOffset) * w;
             float left = gridArea.left + s.x * cellW + dx, top = gridArea.top + s.y * cellH;
-            s.rect.set(left, top, left + s.item.span * cellW, top + cellH);
+            s.rect.set(left, top, left + span(s.item) * cellW, top + cellH);
             if (s.rect.right < 0 || s.rect.left > w) continue;
             if (drag != null && s.item == drag) continue;
             drawEditTile(c, s.item, s.rect, 1f);
@@ -447,57 +503,73 @@ final class CoverEditor extends View {
         drawAddButton(c);
 
         if (drag != null) {
-            RectF r = new RectF(dragX - drag.span * cellW / 2, dragY - cellH / 2,
-                    dragX + drag.span * cellW / 2, dragY + cellH / 2);
+            RectF r = new RectF(dragX - span(drag) * cellW / 2, dragY - cellH / 2,
+                    dragX + span(drag) * cellW / 2, dragY + cellH / 2);
             drawEditTile(c, drag, r, 1.08f);
         }
     }
 
-    /** 내부 화면 편집과 같은 모양: 원형 버튼(켜짐 흰색) / 넓은 오브젝트 + 왼쪽 위 − 배지 */
+    /** 내부 화면 편집과 같은 모양: 원형(켜짐 흰색) / 넓으면 알약 + 아이콘·이름, 왼쪽 위 − 배지, 오른쪽 아래 크기 손잡이 */
     private void drawEditTile(Canvas c, Item it, RectF cell, float scale) {
         float d = tileD * scale;
-        boolean wide = it.span > 1;
+        int sp = span(it);
+        boolean wide = sp > 1;
+        float sideInset = (cellW - tileD) / 2;
         RectF body = wide
-                ? new RectF(cell.left + (cellW - tileD) / 2, cell.centerY() - d / 2,
-                            cell.right - (cellW - tileD) / 2, cell.centerY() + d / 2)
+                ? new RectF(cell.left + sideInset, cell.centerY() - d / 2, cell.right - sideInset, cell.centerY() + d / 2)
                 : new RectF(cell.centerX() - d / 2, cell.centerY() - d / 2, cell.centerX() + d / 2, cell.centerY() + d / 2);
-        float rad = wide ? Math.min(d / 2, 26 * dp) : d / 2;
-        // 바깥 테두리
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(3 * dp);
-        paint.setColor(0x26FFFFFF);
-        c.drawRoundRect(body, rad, rad, paint);
+        float rad = d / 2;
         paint.setStyle(Paint.Style.FILL);
-        RectF inner = new RectF(body);
-        inner.inset(4 * dp, 4 * dp);
-        paint.setColor(!wide && it.on ? 0xFFF5F5F5 : 0x40FFFFFF);
-        c.drawRoundRect(inner, rad - 4 * dp, rad - 4 * dp, paint);
+        boolean special = CoverQs.isSpecial(it.spec);
+        paint.setColor(!special && it.on ? 0xFFF5F5F5 : 0x40FFFFFF);
+        c.drawRoundRect(body, rad, rad, paint);
 
+        int fg = !special && it.on ? 0xFF1A1A1A : 0xFFFFFFFF;
         if (wide) {
-            float ix = inner.left + 16 * dp, cy = inner.centerY();
-            float is = Math.min(inner.height() * 0.42f, 22 * dp);
+            float is = Math.min(d * 0.42f, 22 * dp);
+            float ix = body.left + d * 0.3f, cy = body.centerY();
             if (CoverQs.MEDIA.equals(it.spec)) drawNote(c, ix + is / 2, cy, is);
             else if (CoverQs.BRIGHTNESS.equals(it.spec)) drawSun(c, ix + is / 2, cy, is);
-            else if (it.icon != null) drawIcon(c, it.icon, ix, cy - is / 2, is, 0xFFFFFFFF);
-            Paint t = textPaint(14, true);
-            String l = TextUtils.ellipsize(it.label, text, inner.right - ix - is - 22 * dp, TextUtils.TruncateAt.END).toString();
-            c.drawText(l, ix + is + 10 * dp, cy - (t.ascent() + t.descent()) / 2, t);
+            else if (it.icon != null) drawIcon(c, it.icon, ix, cy - is / 2, is, fg);
+            Paint t = textPaint(13, true);
+            t.setColor(fg);
+            float tx = ix + is + 8 * dp;
+            String l = TextUtils.ellipsize(it.label, text, body.right - tx - 14 * dp, TextUtils.TruncateAt.END).toString();
+            c.drawText(l, tx, cy - (t.ascent() + t.descent()) / 2, t);
         } else if (it.icon != null) {
             float is = d * 0.40f;
-            drawIcon(c, it.icon, body.centerX() - is / 2, body.centerY() - is / 2, is, it.on ? 0xFF1A1A1A : 0xFFFFFFFF);
+            drawIcon(c, it.icon, body.centerX() - is / 2, body.centerY() - is / 2, is, fg);
         } else {
             Paint t = textPaint(10, false);
+            t.setColor(fg);
             String l = TextUtils.ellipsize(it.label, text, d - 8 * dp, TextUtils.TruncateAt.END).toString();
             c.drawText(l, body.centerX() - t.measureText(l) / 2, body.centerY() - (t.ascent() + t.descent()) / 2, t);
         }
+        // 크기 손잡이 (오른쪽 아래 호)
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(3 * dp);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setColor(0xE6FFFFFF);
+        float hr = rad + 3 * dp;
+        RectF arc = new RectF(body.right - 2 * hr + 3 * dp, body.bottom - 2 * hr + 3 * dp, body.right + 3 * dp, body.bottom + 3 * dp);
+        c.drawArc(arc, 20, 50, false, paint);
+        paint.setStyle(Paint.Style.FILL);
         // − 배지 (왼쪽 위)
-        float br = 10 * dp, bx = body.left + br * 0.55f, by = body.top + br * 0.55f;
+        float br = 8.5f * dp, bx = body.left + br * 0.35f, by = body.top + br * 0.35f;
         paint.setColor(0xFFFAFAFA);
         c.drawCircle(bx, by, br, paint);
         paint.setColor(0xFFE5484D);
-        paint.setStrokeWidth(2.4f * dp);
-        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeWidth(2.2f * dp);
         c.drawLine(bx - br * 0.45f, by, bx + br * 0.45f, by, paint);
+    }
+
+    /** 이 칸의 크기 손잡이(오른쪽 아래) 영역인지 */
+    private boolean onHandle(Slot s, float x, float y) {
+        float sideInset = (cellW - tileD) / 2;
+        float right = s.rect.right - (span(s.item) > 1 ? sideInset : (cellW - tileD) / 2);
+        float bottom = s.rect.centerY() + tileD / 2;
+        float r = 18 * dp;
+        return Math.abs(x - right) < r && Math.abs(y - bottom) < r;
     }
 
     private void drawIcon(Canvas c, Drawable icon, float l, float t, float s, int tint) {
@@ -554,7 +626,10 @@ final class CoverEditor extends View {
         Paint t = textPaint(17, true);
         c.drawText(CoverQs.Labels.addItem(), 16 * dp, doneBtn.centerY() - (t.ascent() + t.descent()) / 2, t);
         pill(c, doneBtn, CoverQs.Labels.done(), 0x33FFFFFF);
-        addArea.set(12 * dp, doneBtn.bottom + 14 * dp, w - 12 * dp, h);
+        int[] me = new int[2];
+        getLocationInWindow(me);
+        float bottom = pagerWin.isEmpty() ? h : Math.min(h, pagerWin.bottom - me[1]);
+        addArea.set(12 * dp, doneBtn.bottom + 14 * dp, w - 12 * dp, bottom);
         addCellW = addArea.width() / COLS;
         addCellH = addCellW * 1.15f;
         int rows = (avail.size() + COLS - 1) / COLS;
@@ -594,7 +669,9 @@ final class CoverEditor extends View {
     }
 
     /* ---------- 터치 ---------- */
-    private static final int T_NONE = 0, T_GRID = 1, T_PAGE = 3, T_DRAG = 5, T_BTN = 6, T_ADD = 7, T_ADDSCROLL = 8;
+    private static final int T_NONE = 0, T_GRID = 1, T_PAGE = 3, T_DRAG = 5, T_BTN = 6, T_ADD = 7, T_ADDSCROLL = 8, T_RESIZE = 9;
+    private Item resizing;
+    private float resizeLeft;
     private int touch = T_NONE;
     private float downX, downY, lastY, dragX, dragY;
     private Item drag;
@@ -615,6 +692,14 @@ final class CoverEditor extends View {
                     touch = T_BTN;
                 } else if (y >= gridArea.top - 12 * dp && y <= gridArea.bottom + 14 * dp) {
                     touch = T_GRID;
+                    Slot h = null;
+                    for (Slot sl : slots) if (sl.page == curPage && onHandle(sl, x, y)) h = sl;
+                    if (h != null) {
+                        touch = T_RESIZE;
+                        resizing = h.item;
+                        resizeLeft = h.rect.left;
+                        return true;
+                    }
                     Slot s = slotAt(x, y);
                     if (s != null) {
                         final Item it = s.item;
@@ -627,6 +712,10 @@ final class CoverEditor extends View {
                 return true;
             case MotionEvent.ACTION_MOVE: {
                 float dx = x - downX, dy = y - downY;
+                if (touch == T_RESIZE) {
+                    resizeTo(x);
+                    return true;
+                }
                 if (touch == T_DRAG) {
                     dragX = x;
                     dragY = y;
@@ -694,6 +783,10 @@ final class CoverEditor extends View {
                         goPage(target);
                         break;
                     }
+                    case T_RESIZE:
+                        resizing = null;
+                        invalidate();
+                        break;
                     case T_DRAG:
                         drag = null;
                         goPage(curPage);
@@ -707,6 +800,20 @@ final class CoverEditor extends View {
             }
             default:
                 return true;
+        }
+    }
+
+    /** 손잡이를 끈 위치까지 칸 수 (1~4, 미디어·밝기는 2~4) */
+    private void resizeTo(float x) {
+        Item it = resizing;
+        if (it == null) return;
+        int want = Math.round((x - resizeLeft) / cellW + 0.25f);
+        want = Math.max(minSpan(it), Math.min(COLS, want));
+        if (want != span(it)) {
+            spanOf.put(it.spec, want);
+            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            layoutItems();
+            invalidate();
         }
     }
 
@@ -819,6 +926,7 @@ final class CoverEditor extends View {
     /** 끝에 추가하고 편집 화면으로 돌아가 그 페이지를 보여줌 (칸이 넘치면 다음 페이지) */
     private void add(Item it) {
         items.add(it);
+        if (!spanOf.containsKey(it.spec)) spanOf.put(it.spec, it.span);
         rebuildAvail();
         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         addMode = false;
