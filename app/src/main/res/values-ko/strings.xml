@@ -85,8 +85,8 @@
     <string name="phone_hidden_note" formatted="false">열 수, 첫 화면 타일 수, 패널 폭, 재배치, Now Bar 같은 태블릿 전용 설정은 폰에서 숨겨져 있어요.</string>
     <string name="spring_tablet_note" formatted="false">태블릿에서만 작동해요. 폰에는 팝오버가 없어요.</string>
     <string name="spring_hidden_note" formatted="false">팝오버 튕김은 태블릿에서만 작동해서 폰에서는 숨겨져 있어요.</string>
-    <string name="cover_paging_title">커버 퀵패널 칸이 넘치면 다음 페이지로</string>
-    <string name="cover_paging_summary">커버 화면 퀵패널에 버튼이 칸보다 많으면 버리지 않고 다음 페이지로 넘겨요.</string>
+    <string name="cover_paging_title">커버 퀵패널 세로 스크롤</string>
+    <string name="cover_paging_summary">커버 퀵패널 버튼을 한 장에 모두 넣고 내부 화면 퀵패널처럼 위아래로 스크롤해요. (순정은 옆으로 넘기는 페이지에 넘치는 버튼을 버려요)</string>
     <string name="cover_edit_title">커버 퀵패널 편집 버튼</string>
     <string name="cover_edit_summary">커버 화면 퀵패널 아래에 편집 버튼을 보여줘요. 커버 화면에서 바로 버튼을 추가하고 빼고 순서를 바꿀 수 있어요.</string>
     <string name="noti_unify_title">알림 배경 통일</string>

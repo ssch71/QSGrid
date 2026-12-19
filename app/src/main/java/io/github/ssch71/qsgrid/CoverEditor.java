@@ -37,7 +37,7 @@ import java.util.Set;
  * 커버 화면 퀵패널 편집 화면. 내부 화면 편집(One UI 9 Compose)과 같은 모양·동작으로 커버 크기에 맞춤.
  * - 위: [초기화]  ...  [완료], "순서를 변경하려면 길게 누르세요."
  * - 버튼마다 − 배지 (누르면 빼기), 미디어·밝기는 넓은 오브젝트, 길게 눌러 끌면 순서 (좌우 끝에 대면 페이지)
- * - 4x4 칸 페이지, 넘치면 다음 페이지, 좌우로 넘김
+ * - 내부 화면처럼 한 장에 세로 스크롤
  * - 아래 "⊕ 항목 추가" -> 추가할 수 있는 항목 목록, 누르면 끝에 추가하고 그 페이지로
  * - 완료: 커버 호스트 changeTilesByUser 로 저장 후 패널을 다시 그림
  * 페이지 나누기는 CoverQs.distribute 와 같은 규칙 (미디어·밝기는 첫 페이지).
@@ -295,12 +295,20 @@ final class CoverEditor extends View {
 
     private final List<Slot> slots = new ArrayList<>();
     private int pageCount = 1;
+    private int contentRows;
+    private float gridScroll;
+
+    private float maxGridScroll() {
+        return Math.max(0, contentRows * cellH - gridArea.height());
+    }
 
     private void layoutItems() {
         slots.clear();
         int[] spans = new int[items.size()];
         for (int i = 0; i < spans.length; i++) spans[i] = span(items.get(i));
-        int[][] place = CoverQs.flow(spans, COLS, ROWS);
+        int[][] place = CoverQs.flow(spans, COLS, CoverQs.ONE_PAGE_ROWS); // 내부처럼 한 장 + 세로 스크롤
+        contentRows = 0;
+        for (int[] pl : place) contentRows = Math.max(contentRows, pl[2] + 1);
         int pages = 1;
         for (int i = 0; i < items.size(); i++) {
             Slot s = new Slot();
@@ -480,25 +488,23 @@ final class CoverEditor extends View {
 
         c.save();
         c.clipRect(0, gridArea.top - 12 * dp, w, gridArea.bottom + 4 * dp);
+        // 스크롤 막대 (내용이 넘칠 때)
+        if (maxGridScroll() > 0) {
+            float track = gridArea.height(), thumb = Math.max(24 * dp, track * gridArea.height() / (contentRows * cellH));
+            float ty = gridArea.top + (track - thumb) * (gridScroll / maxGridScroll());
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0x55FFFFFF);
+            c.drawRoundRect(new RectF(w - 5 * dp, ty, w - 2 * dp, ty + thumb), 2 * dp, 2 * dp, paint);
+        }
         for (Slot s : slots) {
-            float dx = (s.page - pageOffset) * w;
-            float left = gridArea.left + s.x * cellW + dx, top = gridArea.top + s.y * cellH;
+            gridScroll = Math.max(0, Math.min(maxGridScroll(), gridScroll));
+            float left = gridArea.left + s.x * cellW, top = gridArea.top + s.y * cellH - gridScroll;
             s.rect.set(left, top, left + span(s.item) * cellW, top + cellH);
-            if (s.rect.right < 0 || s.rect.left > w) continue;
+            if (s.rect.bottom < gridArea.top - 12 * dp || s.rect.top > gridArea.bottom + 4 * dp) continue;
             if (drag != null && s.item == drag) continue;
             drawEditTile(c, s.item, s.rect, 1f);
         }
         c.restore();
-
-        if (pageCount > 1) {
-            float r = 3.5f * dp, gap = 8 * dp, total = pageCount * 2 * r + (pageCount - 1) * gap;
-            float x = (w - total) / 2 + r, y = gridArea.bottom + 8 * dp;
-            for (int i = 0; i < pageCount; i++) {
-                paint.setColor(Math.round(pageOffset) == i ? 0xF0FFFFFF : 0x55FFFFFF);
-                c.drawCircle(x, y, r, paint);
-                x += 2 * r + gap;
-            }
-        }
 
         drawAddButton(c);
 
@@ -720,17 +726,16 @@ final class CoverEditor extends View {
                     dragX = x;
                     dragY = y;
                     reorderTo(x, y);
-                    edgeHold(x);
+                    edgeHold(y);
                     invalidate();
                 } else if (touch == T_GRID && Math.hypot(dx, dy) > slop) {
                     cancelLong();
-                    touch = Math.abs(dx) > Math.abs(dy) ? T_PAGE : T_NONE;
+                    touch = Math.abs(dy) > Math.abs(dx) ? T_PAGE : T_NONE; // 세로 스크롤
                 } else if (touch == T_ADD && Math.abs(dy) > slop) {
                     touch = T_ADDSCROLL;
                 }
                 if (touch == T_PAGE) {
-                    pageOffset = curPage - dx / getWidth();
-                    pageOffset = Math.max(-0.15f, Math.min(pageCount - 0.85f, pageOffset));
+                    gridScroll = Math.max(0, Math.min(maxGridScroll(), gridScroll - (y - lastY)));
                     invalidate();
                 } else if (touch == T_ADDSCROLL) {
                     addScroll -= y - lastY;
@@ -776,13 +781,8 @@ final class CoverEditor extends View {
                             if (a != null) add(a);
                         }
                         break;
-                    case T_PAGE: {
-                        int target = curPage;
-                        if (up && dx < -getWidth() * 0.15f) target++;
-                        else if (up && dx > getWidth() * 0.15f) target--;
-                        goPage(target);
+                    case T_PAGE:
                         break;
-                    }
                     case T_RESIZE:
                         resizing = null;
                         invalidate();
@@ -867,25 +867,28 @@ final class CoverEditor extends View {
         layoutItems();
     }
 
-    private void edgeHold(float x) {
-        float edge = 24 * dp;
-        int side = x < edge ? -1 : x > getWidth() - edge ? 1 : 0;
+    /** 끄는 중 그리드 위/아래 끝에 가까우면 그쪽으로 스크롤 */
+    private void edgeHold(float y) {
+        float edge = 28 * dp;
+        int side = y < gridArea.top + edge ? -1 : y > gridArea.bottom - edge ? 1 : 0;
         if (side == edgeSide) return;
         cancelEdge();
         edgeSide = side;
         if (side == 0) return;
-        edgeFlip = () -> {
-            int target = curPage + side;
-            if (target >= pageCount && drag != null && !CoverQs.isSpecial(drag.spec)) {
-                items.remove(drag);
-                items.add(drag);
-                layoutItems();
-                target = pageCount - 1;
+        edgeFlip = new Runnable() {
+            @Override
+            public void run() {
+                if (drag == null || edgeSide == 0) return;
+                float before = gridScroll;
+                gridScroll = Math.max(0, Math.min(maxGridScroll(), gridScroll + edgeSide * 6 * dp));
+                if (gridScroll != before) {
+                    reorderTo(dragX, dragY);
+                    invalidate();
+                }
+                postOnAnimation(this);
             }
-            if (target >= 0 && target < pageCount && target != curPage) goPage(target);
-            edgeSide = 0;
         };
-        postDelayed(edgeFlip, 550);
+        postOnAnimation(edgeFlip);
     }
 
     private void cancelEdge() {
@@ -931,7 +934,11 @@ final class CoverEditor extends View {
         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         addMode = false;
         layoutItems();
-        for (Slot s : slots) if (s.item == it) goPage(s.page);
+        for (Slot s : slots) {
+            if (s.item != it) continue;
+            float bottom = (s.y + 1) * cellH;
+            if (bottom - gridScroll > gridArea.height()) gridScroll = bottom - gridArea.height();
+        }
         invalidate();
     }
 
@@ -940,8 +947,8 @@ final class CoverEditor extends View {
             items.clear();
             for (Object s : (List<?>) Refl.callMethod(host, "getDefaultTileList")) items.add(itemFor(String.valueOf(s)));
             rebuildAvail();
-            curPage = 0;
-            goPage(0);
+            gridScroll = 0;
+            invalidate();
         } catch (Throwable t) {
             CoverQs.log("cover editor reset: " + t);
         }

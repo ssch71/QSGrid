@@ -146,9 +146,11 @@ final class CoverQs {
         int cells = rows * cols;
         int[] spans = new int[tiles.size()];
         for (int i = 0; i < spans.length; i++) spans[i] = span(tiles.get(i));
-        int[][] place = flow(spans, cols, rows);
+        // 내부 화면처럼 한 장에 다 넣고 세로 스크롤 (옆으로 넘기는 페이지 없음)
+        int[][] place = flow(spans, cols, ONE_PAGE_ROWS);
         int count = 1;
-        for (int[] pl1 : place) count = Math.max(count, pl1[0] + 1);
+        int contentRows = 1;
+        for (int[] pl1 : place) contentRows = Math.max(contentRows, pl1[2] + 1);
         int specialSpan = 0;
         for (Object t : tiles) if (isSpecial(specOf(t))) specialSpan += span(t);
 
@@ -174,8 +176,9 @@ final class CoverQs {
             if (pg >= pages.size()) break;
             Refl.callMethod(pages.get(pg), "addTile", tiles.get(i));
         }
+        ((View) pages.get(0)).setTag(TAG_ROWS, contentRows);
         for (Object p : pages) {
-            Refl.setIntField(p, "mRows", rows);
+            Refl.setIntField(p, "mRows", Math.max(rows, contentRows));
             Refl.setIntField(p, "mColumns", cols);
             Refl.setIntField(p, "mTileLayoutHeight", pageH);
         }
@@ -202,6 +205,9 @@ final class CoverQs {
      * 순서대로 줄을 채우고(칸이 모자라면 다음 줄), 줄이 넘치면 다음 페이지. 순정 SubscreenTileLayout 의
      * 줄 채우기와 같은 방식이라 화면 배치와 맞음. 반환: 항목마다 {페이지, 열, 줄}.
      */
+    static final int ONE_PAGE_ROWS = 10000;
+    private static final int TAG_ROWS = 0x7f0f0002;
+
     static int[][] flow(int[] spans, int cols, int rows) {
         int[][] out = new int[spans.length][3];
         int page = 0, x = 0, y = 0;
@@ -527,71 +533,152 @@ final class CoverQs {
         }
     }
 
-    /* ---------- 페이지 넘김 조작감 ---------- */
+    /* ---------- 세로 스크롤 (내부 화면처럼) ---------- */
     private static int hookPagerFeel(ClassLoader cl) {
         int n = 0;
         try {
             Class<?> paged = Refl.findClass(PAGED, cl);
             Class<?> vp = paged.getSuperclass(); // androidx ViewPager
-            // 더 짧게 밀거나 살짝 튕겨도 넘어가게
-            for (java.lang.reflect.Constructor<?> k : paged.getDeclaredConstructors()) {
-                Hooks.hookMethod(k, new MethodHook() {
-                    @Override
-                    protected void afterHookedMethod(MethodHookParam param) {
-                        try {
-                            Object v = param.thisObject;
-                            float dp = ((View) v).getResources().getDisplayMetrics().density;
-                            Refl.setIntField(v, "mFlingDistance", (int) (8 * dp));
-                            Refl.setIntField(v, "mMinimumVelocity", (int) (150 * dp));
-                            Refl.setIntField(v, "mTouchSlop", (int) (Refl.getIntField(v, "mTouchSlop") * 0.6f));
-                        } catch (Throwable t) {
-                            log("cover pager feel: " + t);
-                        }
-                    }
-                });
-                n++;
-            }
-            // 페이지가 여러 개면 좌우는 페이지만 (끝에서 알림 화면으로 넘어가지 않게), 세로는 순정대로
-            MethodHook guard = new MethodHook() {
+            Hooks.findAndHookMethod(vp, "onInterceptTouchEvent", android.view.MotionEvent.class, new MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
-                    if (!paged.isInstance(param.thisObject)) return;
-                    guardTouch((ViewGroup) param.thisObject, (android.view.MotionEvent) param.args[0]);
+                    if (!paged.isInstance(param.thisObject) || !pagingFix) return;
+                    if (Scroller.intercept((ViewGroup) param.thisObject, (android.view.MotionEvent) param.args[0])) {
+                        param.setResult(true);
+                    }
                 }
-            };
-            Hooks.findAndHookMethod(vp, "onInterceptTouchEvent", android.view.MotionEvent.class, guard);
-            Hooks.findAndHookMethod(vp, "onTouchEvent", android.view.MotionEvent.class, guard);
+            });
+            Hooks.findAndHookMethod(vp, "onTouchEvent", android.view.MotionEvent.class, new MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    if (!paged.isInstance(param.thisObject) || !pagingFix) return;
+                    if (Scroller.touch((ViewGroup) param.thisObject, (android.view.MotionEvent) param.args[0])) {
+                        param.setResult(true);
+                    }
+                }
+            });
             n += 2;
         } catch (Throwable t) {
-            log("cover pager feel hook failed: " + t);
+            log("cover scroll hook failed: " + t);
         }
         return n;
     }
 
-    private static float gDownX, gDownY;
-    private static boolean gDecided;
+    /** 한 장짜리 커버 패널을 세로로 굴림. 끝까지 굴렸으면 순정(패널 닫기 등)에 넘김. */
+    static final class Scroller {
+        private static float downX, downY, lastY;
+        private static boolean dragging;
+        private static android.view.VelocityTracker vt;
+        private static android.widget.OverScroller fling;
 
-    private static void guardTouch(ViewGroup pager, android.view.MotionEvent ev) {
-        List<?> pages = (List<?>) Refl.getObjectField(pager, "mPages");
-        if (pages.size() <= 1 || pager.getParent() == null) return;
-        switch (ev.getActionMasked()) {
-            case android.view.MotionEvent.ACTION_DOWN:
-                gDownX = ev.getRawX();
-                gDownY = ev.getRawY();
-                gDecided = false;
-                pager.getParent().requestDisallowInterceptTouchEvent(true);
-                break;
-            case android.view.MotionEvent.ACTION_MOVE:
-                if (gDecided) break;
-                float dx = Math.abs(ev.getRawX() - gDownX), dy = Math.abs(ev.getRawY() - gDownY);
-                int slop = android.view.ViewConfiguration.get(pager.getContext()).getScaledTouchSlop();
-                if (Math.max(dx, dy) < slop / 2f) break;
-                gDecided = true;
-                // 세로면 부모(패널 닫기 등)에 돌려줌
-                pager.getParent().requestDisallowInterceptTouchEvent(dx >= dy);
-                break;
-            default:
-                break;
+        private static View page(ViewGroup pager) {
+            List<?> pages = (List<?>) Refl.getObjectField(pager, "mPages");
+            return pages.isEmpty() ? null : (View) pages.get(0);
+        }
+
+        static int maxScroll(View page) {
+            Object rows = page.getTag(TAG_ROWS);
+            if (!(rows instanceof Integer)) return 0;
+            int r = (Integer) rows;
+            int cellH = Refl.getIntField(page, "mCellHeight"), gap = Refl.getIntField(page, "mTileVerticalMargin");
+            int content = r * cellH + (r - 1) * gap;
+            return Math.max(0, content - page.getHeight());
+        }
+
+        static boolean intercept(ViewGroup pager, android.view.MotionEvent ev) {
+            View page = page(pager);
+            if (page == null || maxScroll(page) <= 0) return false;
+            switch (ev.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    downX = ev.getX();
+                    downY = lastY = ev.getY();
+                    dragging = false;
+                    if (fling != null && !fling.isFinished()) {
+                        fling.forceFinished(true);
+                        return true; // 굴러가는 중 잡으면 멈추기만
+                    }
+                    pager.getParent().requestDisallowInterceptTouchEvent(true);
+                    return false;
+                case android.view.MotionEvent.ACTION_MOVE: {
+                    float dx = ev.getX() - downX, dy = ev.getY() - downY;
+                    int slop = android.view.ViewConfiguration.get(pager.getContext()).getScaledTouchSlop();
+                    if (Math.abs(dy) < slop || Math.abs(dy) < Math.abs(dx)) {
+                        if (Math.abs(dx) > slop) pager.getParent().requestDisallowInterceptTouchEvent(false);
+                        return false;
+                    }
+                    int sy = page.getScrollY();
+                    boolean can = dy < 0 ? sy < maxScroll(page) : sy > 0;
+                    if (!can) {
+                        pager.getParent().requestDisallowInterceptTouchEvent(false);
+                        return false;
+                    }
+                    dragging = true;
+                    lastY = ev.getY();
+                    startTracking(ev);
+                    return true;
+                }
+                default:
+                    return false;
+            }
+        }
+
+        static boolean touch(ViewGroup pager, android.view.MotionEvent ev) {
+            View page = page(pager);
+            if (page == null || maxScroll(page) <= 0) return false;
+            switch (ev.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    downX = ev.getX();
+                    downY = lastY = ev.getY();
+                    startTracking(ev);
+                    return true;
+                case android.view.MotionEvent.ACTION_MOVE: {
+                    if (vt != null) vt.addMovement(ev);
+                    if (!dragging && Math.abs(ev.getY() - downY) > android.view.ViewConfiguration.get(pager.getContext()).getScaledTouchSlop()) {
+                        dragging = true;
+                    }
+                    if (dragging) {
+                        int to = (int) Math.max(0, Math.min(maxScroll(page), page.getScrollY() - (ev.getY() - lastY)));
+                        page.scrollTo(0, to);
+                    }
+                    lastY = ev.getY();
+                    return true;
+                }
+                case android.view.MotionEvent.ACTION_UP:
+                case android.view.MotionEvent.ACTION_CANCEL: {
+                    if (dragging && vt != null && ev.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+                        vt.addMovement(ev);
+                        vt.computeCurrentVelocity(1000);
+                        startFling(page, (int) -vt.getYVelocity());
+                    }
+                    dragging = false;
+                    if (vt != null) {
+                        vt.recycle();
+                        vt = null;
+                    }
+                    return true;
+                }
+                default:
+                    return true;
+            }
+        }
+
+        private static void startTracking(android.view.MotionEvent ev) {
+            if (vt == null) vt = android.view.VelocityTracker.obtain();
+            vt.addMovement(ev);
+        }
+
+        private static void startFling(View page, int vy) {
+            if (fling == null) fling = new android.widget.OverScroller(page.getContext());
+            fling.fling(0, page.getScrollY(), 0, vy, 0, 0, 0, maxScroll(page));
+            page.postOnAnimation(new Runnable() {
+                @Override
+                public void run() {
+                    if (fling.computeScrollOffset()) {
+                        page.scrollTo(0, fling.getCurrY());
+                        page.postOnAnimation(this);
+                    }
+                }
+            });
         }
     }
 

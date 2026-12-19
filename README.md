@@ -49,15 +49,14 @@ Author: ssch71
 
 커버 화면 퀵패널은 메인 퀵패널(Compose)과 달리 View 기반(`com.android.systemui.qp.Subscreen*`)이에요. 폰 설정에 두 스위치가 있어요(둘 다 기본 켬).
 
-- **커버 퀵패널 칸이 넘치면 다음 페이지로**: 순정 `SubscreenPagedTileLayout.onMeasure`는 페이지 수를 "타일 개수 ÷ 16"으로 세는데 배치는 칸 수(미디어 3칸, 밝기 3~4칸)로 해서, 버튼이 많으면 페이지가 모자라 남는 버튼을 버려요(`distributeTiles: no page available`). 순서대로 줄을 채우고(칸이 모자라면 다음 줄) 줄이 넘치면 다음 페이지로 다시 나눠요.
+- **커버 퀵패널 세로 스크롤**: 순정 `SubscreenPagedTileLayout`은 옆으로 넘기는 페이지인데, 페이지 수를 잘못 세서 넘치는 버튼을 버려요(`distributeTiles: no page available`). 버튼을 한 장에 모두 넣고 내부 화면 퀵패널처럼 위아래로 스크롤해요. 끝까지 굴렸으면 순정 동작(패널 닫기, 좌우로 알림 화면 전환)에 넘겨요.
 - **커버 퀵패널 편집 버튼**: 순정엔 커버 퀵패널 편집 화면이 없어요(레이아웃 `subscreen_customize_panel_content`만 남고 클래스는 빠짐). 아래 줄 왼쪽(플립5/6 커버는 오른쪽 아래가 카메라)에 편집 버튼을 넣고, 누르면 내부 화면 편집(One UI 9)과 같은 모양의 편집 화면이 커버에 열려요. 내부 Compose 편집기는 메인 퀵패널과 상태를 같이 써서 커버에 띄울 수 없어 커버 크기로 다시 만들었어요.
   - [초기화] … [완료], "순서를 변경하려면 길게 누르세요."
   - 버튼마다 − 배지(누르면 빼기), 미디어·밝기는 넓은 오브젝트, 길게 눌러 끌면 순서(좌우 끝에 대면 페이지)
-  - 4×4칸 페이지, 넘치면 다음 페이지, 좌우로 넘김
+  - 내부 화면처럼 한 장에 세로 스크롤, 끄는 중 위/아래 끝에 대면 그쪽으로 스크롤
   - 크기 조절: 오른쪽 아래 손잡이를 끌면 가로 1~4칸(미디어·밝기는 2~4칸). 2칸 이상 버튼은 패널에서 알약 모양 + 아이콘·이름으로 보여요. 커버 패널은 줄 높이가 고정이라 세로 크기는 안 돼요. 크기는 `Settings.Secure qsgrid_cover_spans`에 저장하고 `SubscreenTileLayout.getColumnSpan`에서 돌려줘요.
   - 아래 "⊕ 항목 추가" → 추가할 수 있는 항목 목록, 누르면 끝에 추가하고 그 페이지로
   - 완료: 커버 호스트(`SubscreenQSHostAdapter#changeTilesByUser`)로 저장 후 패널을 다시 그림
-- **페이지 넘김 조작감**: 페이지가 여러 개면 좌우 스와이프는 페이지만 넘기고(끝에서 알림 화면으로 넘어가지 않음), 세로는 순정대로 패널에 넘겨요. 더 짧게 밀거나 살짝 튕겨도 넘어가요.
 - `adb logcat -s QSGrid`: `cover qs hooks: N`, `cover edit button added`, `cover pages A -> B`, `cover editor opened`, `cover tiles saved`, `cover panel refreshed`.
 
 ## 알림 배경 통일

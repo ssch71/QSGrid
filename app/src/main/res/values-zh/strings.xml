@@ -85,8 +85,8 @@
     <string name="phone_hidden_note" formatted="false">列数、首页磁贴数、面板宽度、重新排列、Now Bar 等平板专用设置在手机上已隐藏。</string>
     <string name="spring_tablet_note" formatted="false">仅在平板上生效。手机没有弹出面板。</string>
     <string name="spring_hidden_note" formatted="false">弹出面板回弹仅在平板上生效，因此在手机上已隐藏。</string>
-    <string name="cover_paging_title">外屏快捷面板放不下时放到下一页</string>
-    <string name="cover_paging_summary">外屏快捷面板按钮放不下时，不丢弃，放到下一页。</string>
+    <string name="cover_paging_title">外屏快捷面板上下滚动</string>
+    <string name="cover_paging_summary">将外屏快捷面板按钮放在同一页，像主屏快捷面板一样上下滚动(默认左右翻页且会丢弃放不下的按钮)。</string>
     <string name="cover_edit_title">外屏快捷面板编辑按钮</string>
     <string name="cover_edit_summary">在外屏快捷面板底部显示编辑按钮，可直接在外屏添加、移除和排序按钮。</string>
     <string name="noti_unify_title">统一通知背景</string>

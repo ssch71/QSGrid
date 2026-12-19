@@ -86,8 +86,8 @@
     <string name="phone_hidden_note" formatted="false">Tablet-only settings (columns, first-page tiles, panel width, rearranging, Now Bar) are hidden on phones.</string>
     <string name="spring_tablet_note" formatted="false">Only works on tablets. Phones have no popover.</string>
     <string name="spring_hidden_note" formatted="false">Popover bounce only works on tablets, so it is hidden on phones.</string>
-    <string name="cover_paging_title">Cover quick panel: overflow to next page</string>
-    <string name="cover_paging_summary">When the cover screen quick panel has more buttons than fit, put the rest on the next page instead of dropping them.</string>
+    <string name="cover_paging_title">Cover quick panel: scroll like the main screen</string>
+    <string name="cover_paging_summary">Put all cover quick panel buttons on one page and scroll up and down like the main screen quick panel, instead of side pages that drop the extra buttons.</string>
     <string name="cover_edit_title">Cover quick panel edit button</string>
     <string name="cover_edit_summary">Show an Edit button at the bottom of the cover screen quick panel to add, remove and reorder buttons right on the cover screen.</string>
     <string name="noti_unify_title">Same background for all notifications</string>
