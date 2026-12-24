@@ -111,6 +111,12 @@
             android:title="@string/anim_entry_title"
             app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
+            android:key="smooth_popover"
+            android:title="@string/smooth_popover_title"
+            android:summary="@string/smooth_popover_summary"
+            android:defaultValue="true"
+            app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
             android:key="noti_unify_blur"
             android:title="@string/noti_unify_title"
             android:summary="@string/noti_unify_summary"

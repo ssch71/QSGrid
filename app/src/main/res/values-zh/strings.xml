@@ -93,4 +93,6 @@
     <string name="noti_unify_summary">折叠的"更多通知"卡片和应用自绘的通知(如运营商流量)也使用与其他通知相同的模糊和透明度。应用设置了颜色的通知保持不变。</string>
     <string name="cover_noti_media_title">外屏通知中显示音乐播放器</string>
     <string name="cover_noti_media_summary">像主屏幕一样，在外屏通知列表顶部显示原生外屏音乐播放器。</string>
+    <string name="smooth_popover_title">减轻面板动画负担 (平板)</string>
+    <string name="smooth_popover_summary">在弹出式快捷面板打开、关闭或滑动时减少每帧的处理。完全打开后与原版外观相同。关闭可与原版对比。</string>
 </resources>

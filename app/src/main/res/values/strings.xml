@@ -94,4 +94,6 @@
     <string name="noti_unify_summary">Give the collapsed "More notifications" card and app-drawn custom notifications (like carrier data usage) the same blur and opacity as other notifications. Notifications with their own color are left as is.</string>
     <string name="cover_noti_media_title">Music player in cover notifications</string>
     <string name="cover_noti_media_summary">Show the stock cover music player at the top of the cover screen notification list, like on the main screen.</string>
+    <string name="smooth_popover_title">Lighter panel animation (tablet)</string>
+    <string name="smooth_popover_summary">Do less work per frame while the pop-over quick panel opens, closes or slides. It looks the same once open. Turn off to compare with stock.</string>
 </resources>

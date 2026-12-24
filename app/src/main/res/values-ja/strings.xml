@@ -93,4 +93,6 @@
     <string name="noti_unify_summary">折りたたまれた「通知をさらに表示」カードやアプリ独自デザインの通知(例: 通信会社のデータ使用量)も、他の通知と同じぼかし・透明度で表示します。アプリが色を付けた通知はそのままです。</string>
     <string name="cover_noti_media_title">カバー通知に音楽プレーヤー</string>
     <string name="cover_noti_media_summary">メイン画面と同じように、カバー画面の通知一覧の一番上に純正のカバー音楽プレーヤーを表示します。</string>
+    <string name="smooth_popover_title">パネルのアニメーションを軽く (タブレット)</string>
+    <string name="smooth_popover_summary">ポップオーバーのクイックパネルが開閉・移動する間、フレームごとの処理を減らします。開いた後の見た目は純正と同じです。オフにすると純正の動作と比較できます。</string>
 </resources>

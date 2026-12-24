@@ -122,6 +122,7 @@ public class Hook extends XposedModule {
         CoverQs.onPrefs();
         CoverMedia.notiPlayer = p.getBoolean(Prefs.K_COVER_NOTI_MEDIA, true);
         NotiBlurHook.unify = p.getBoolean(Prefs.K_NOTI_UNIFY, true);
+        SmoothHook.enabled = p.getBoolean(Prefs.K_SMOOTH, true);
         AnimHook.onPrefs(p);
         log("cols=" + cols + " quick=" + quick + " wide=" + wide + " repack=" + repack + " nowBarLeft=" + nowBarLeft
                 + " res=" + resOverrides + " methods=" + methodOverrides);
@@ -144,6 +145,7 @@ public class Hook extends XposedModule {
         } else {
             // 설정을 바로 반영하려고 훅은 항상 걸고, 값은 훅 안에서 확인
             hookPanelWidth();
+            SmoothHook.install(cl); // 팝오버 애니메이션 부담 줄이기
             if (Hook85.isOneUi85(cl)) {
                 // One UI 8.5: 그리드 구조가 달라 전용 훅만 건다 (9.0 훅은 걸지 않음)
                 Hook85.install(cl);

@@ -23,6 +23,7 @@ final class Prefs {
     static final String K_COVER_PAGING = "cover_paging";
     static final String K_COVER_EDIT = "cover_edit_button";
     static final String K_NOTI_UNIFY = "noti_unify_blur";
+    static final String K_SMOOTH = "smooth_popover";
     static final String K_COVER_NOTI_MEDIA = "cover_noti_media";
 
     static final int DEF_COLS = 6;
