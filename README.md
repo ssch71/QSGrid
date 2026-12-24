@@ -67,6 +67,7 @@ Author: ssch71
 
 - 접힌 "알림 더보기"(중요하지 않은 알림 묶음): 순정은 이것만 배경 투명도를 낮춰요(다크 56 / 라이트 102). `ActivatableNotificationView#updateInsignificantAlpha`에 항상 1을 넘겨 사용자 알림 투명도로 맞춰요.
 - 앱이 직접 그린 커스텀 알림(예: KT 데이터 사용량): 순정은 `NotificationColorPicker.isCustom`이면 `isBlurBackground`에서 블러를, `isNeedToUpdated`에서 배경 투명도를 빼요. 이 두 곳 안에서만 커스텀이 아닌 것처럼 보이게 해서(글씨색 등 다른 판정은 그대로) 블러·투명도를 맞춰요. 앱이 색을 입힌(colorized) 알림은 그대로 둬요.
+- 접힌 묶음 알림: 순정은 뒤에 겹친 카드(둘째 자식)의 배경색만 `clipTopAmount`로 자르고 블러(`BackgroundBlurDrawable`)는 앞 카드 밑까지 깔아서 묶음만 더 밝아요. 접혀 있는 동안 뒤 카드의 블러를 숨기고 아래로 나온 띠만 반투명 색으로 그려요. 펼치는 중, 잠금화면, 헤드업은 순정 그대로예요. 로그: `group card blur hooks: 5`, 묶음이 보이면 `group back card blur hidden`.
 
 ## 세로 화면 Now Bar 왼쪽 정렬
 

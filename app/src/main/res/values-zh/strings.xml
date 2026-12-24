@@ -90,7 +90,7 @@
     <string name="cover_edit_title">外屏快捷面板编辑按钮</string>
     <string name="cover_edit_summary">在外屏快捷面板底部显示编辑按钮，可直接在外屏添加、移除和排序按钮。</string>
     <string name="noti_unify_title">统一通知背景</string>
-    <string name="noti_unify_summary">折叠的"更多通知"卡片和应用自绘的通知(如运营商流量)也使用与其他通知相同的模糊和透明度。应用设置了颜色的通知保持不变。</string>
+    <string name="noti_unify_summary">折叠的"更多通知"卡片和应用自绘的通知(如运营商流量)也使用与其他通知相同的模糊和透明度，并避免折叠的通知组显得更亮。应用设置了颜色的通知保持不变。</string>
     <string name="cover_noti_media_title">外屏通知中显示音乐播放器</string>
     <string name="cover_noti_media_summary">像主屏幕一样，在外屏通知列表顶部显示原生外屏音乐播放器。</string>
     <string name="smooth_popover_title">减轻面板动画负担 (平板)</string>

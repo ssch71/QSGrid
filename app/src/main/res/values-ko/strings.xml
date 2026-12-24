@@ -90,7 +90,7 @@
     <string name="cover_edit_title">커버 퀵패널 편집 버튼</string>
     <string name="cover_edit_summary">커버 화면 퀵패널 아래에 편집 버튼을 보여줘요. 커버 화면에서 바로 버튼을 추가하고 빼고 순서를 바꿀 수 있어요.</string>
     <string name="noti_unify_title">알림 배경 통일</string>
-    <string name="noti_unify_summary">접힌 "알림 더보기" 카드와 앱이 직접 그린 알림(예: KT 데이터 사용량)도 다른 알림과 같은 블러·투명도로 보여줘요. 앱이 색을 입힌 알림은 그대로 둬요.</string>
+    <string name="noti_unify_summary">접힌 "알림 더보기" 카드와 앱이 직접 그린 알림(예: KT 데이터 사용량)도 다른 알림과 같은 블러·투명도로 보여주고, 접힌 묶음 알림이 더 밝게 보이지 않게 해요. 앱이 색을 입힌 알림은 그대로 둬요.</string>
     <string name="cover_noti_media_title">커버 알림에 음악 플레이어</string>
     <string name="cover_noti_media_summary">커버 화면 알림 목록 맨 위에 순정 커버 음악 플레이어를 보여줘요 (내부 화면처럼).</string>
     <string name="smooth_popover_title">퀵패널 애니메이션 가볍게 (태블릿)</string>

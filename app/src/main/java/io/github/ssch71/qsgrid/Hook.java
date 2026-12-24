@@ -158,6 +158,7 @@ public class Hook extends XposedModule {
         CoverQs.install(cl); // 플립 커버 화면 퀵패널 (View 기반 Subscreen*)
         CoverMedia.install(cl); // 커버 알림 음악 플레이어
         NotiBlurHook.install(cl); // "알림 더보기" 카드 배경 통일
+        GroupBlurHook.install(cl); // 접힌 묶음 알림 카드 밝기 통일
         AnimHook.install();
         hookMethods(cl);
     }

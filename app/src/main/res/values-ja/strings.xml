@@ -90,7 +90,7 @@
     <string name="cover_edit_title">カバーのクイックパネルに編集ボタン</string>
     <string name="cover_edit_summary">カバー画面のクイックパネルの下に編集ボタンを表示し、カバー画面でボタンの追加・削除・並べ替えができます。</string>
     <string name="noti_unify_title">通知の背景を統一</string>
-    <string name="noti_unify_summary">折りたたまれた「通知をさらに表示」カードやアプリ独自デザインの通知(例: 通信会社のデータ使用量)も、他の通知と同じぼかし・透明度で表示します。アプリが色を付けた通知はそのままです。</string>
+    <string name="noti_unify_summary">折りたたまれた「通知をさらに表示」カードやアプリ独自デザインの通知(例: 通信会社のデータ使用量)も、他の通知と同じぼかし・透明度で表示し、折りたたまれたグループ通知が明るく見えるのを防ぎます。アプリが色を付けた通知はそのままです。</string>
     <string name="cover_noti_media_title">カバー通知に音楽プレーヤー</string>
     <string name="cover_noti_media_summary">メイン画面と同じように、カバー画面の通知一覧の一番上に純正のカバー音楽プレーヤーを表示します。</string>
     <string name="smooth_popover_title">パネルのアニメーションを軽く (タブレット)</string>
